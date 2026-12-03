@@ -35,6 +35,7 @@ Make yourself an admin in the SQL editor: `update public.users set role = 'admin
 | `npm run test:db` | Applies all migrations to a throwaway local Postgres and runs the database tests (needs PostgreSQL 15+ installed) |
 | `npm run build` | Production build |
 | `npm run smoke -- <url>` | Post-deploy checks against a running site |
+| `npm run e2e` | Browser regression suite for every role, API attacks and performance budgets, against a running dev or staging server ([e2e/README.md](e2e/README.md)) |
 | `npm run db:types` | Regenerate `lib/types/database.ts` after a migration (needs `DATABASE_URL`) |
 
 CI (`.github/workflows/ci.yml`) runs the checks, the build and the database tests on every pull request.
@@ -51,6 +52,7 @@ hooks/ types/   Shared React hooks and type declarations
 supabase/       migrations/ (001-026), tests/ (SQL suite), seed data
 scripts/        gen-db-types.sh, seed-demo.sh, smoke.mjs
 tests/          Vitest unit tests
+e2e/            Browser regression suite (puppeteer-core), see e2e/README.md
 public/         Icons, manifest, service worker
 docs/           All documentation (below)
 .github/        CI and Dependabot

@@ -147,6 +147,8 @@ export const EMPTY_FORM: PostingForm = {
 export function parseAmount(text: string): number | null {
   const t = text.trim().toLowerCase();
   if (!t) return null;
+  // "-500" is a typo, not 500: refuse it instead of quietly dropping the sign.
+  if (/^[-−–—]\s*[\d.]/.test(t)) return null;
   const k = t.match(/(\d[\d,]*(?:\.\d+)?)\s*k\b/);
   if (k) return Math.round(Number(k[1].replace(/,/g, '')) * 1000);
   const m = t.match(/\d[\d,]*(?:\.\d+)?/);

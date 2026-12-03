@@ -66,7 +66,7 @@ export function PostingWizard({ postedBy, userId }: { postedBy?: 'owner' | 'tena
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_1fr]">
         <nav aria-label="Steps" className="lg:sticky lg:top-6 lg:self-start">
           <ol className="flex gap-1 overflow-x-auto lg:flex-col">
             {STEPS.map((s, i) => {

@@ -44,7 +44,7 @@ export function AreaSections<T extends { areaTier?: AreaTier }>({
   noun: string;
   render: (item: T) => React.ReactNode;
 }) {
-  const grid = 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3';
+  const grid = 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3';
   if (!area) return <div className={grid}>{items.map(render)}</div>;
 
   const tiers: AreaTier[] = ['here', 'near', 'elsewhere'];

@@ -171,7 +171,7 @@ export function EditListingForm({ listing, photos: initialPhotos }: { listing: L
           <span className="text-sm font-medium text-ink">Description</span>
           <textarea className={textarea} rows={6} maxLength={5000} value={f.description} onChange={(e) => set('description', e.target.value)} />
         </label>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Input label="Monthly rent (₹)" value={f.rent} onChange={(e) => set('rent', e.target.value)} helperText={rent ? `Reads as ${rupees(rent)} per month` : 'Required'} />
           <Input label="Security deposit (₹)" value={f.deposit} onChange={(e) => set('deposit', e.target.value)} />
           <Input label="Maintenance per month (₹)" value={f.maintenance} onChange={(e) => set('maintenance', e.target.value)} />
@@ -231,7 +231,7 @@ export function EditListingForm({ listing, photos: initialPhotos }: { listing: L
 
         {message && <FormAlert tone={message.tone}>{message.text}</FormAlert>}
         <div className="flex items-center justify-between gap-3">
-          <Link href={`/rooms/${listing.id}`} className="text-sm text-muted hover:text-ink">
+          <Link href={`/rooms/${listing.id}`} prefetch={false} className="text-sm text-muted hover:text-ink">
             View listing
           </Link>
           <Button type="submit" size="lg" fullWidth={false} isLoading={saving}>

@@ -43,8 +43,8 @@ function Stat({ icon: Icon, label, value, hint, alert }: { icon: typeof Wallet; 
   );
 }
 
-export function PlacesView() {
-  const overview = useServerData(() => getMyPlaces(), []);
+export function PlacesView({ initial }: { initial?: Awaited<ReturnType<typeof getMyPlaces>> }) {
+  const overview = useServerData(() => getMyPlaces(), [], initial);
   const [dialog, setDialog] = useState<{ place: OwnedPlace; resident?: PlaceResident } | null>(null);
   const [confirm, setConfirm] = useState<{ resident: PlaceResident; kind: 'remove' | 'decline' } | null>(null);
   const [error, setError] = useState('');
@@ -186,15 +186,15 @@ export function PlacesView() {
                             {services.map((o) => <Badge key={o.key} tone="info">{o.label}</Badge>)}
                           </>
                         ) : (
-                          <Link href={`/rooms/${p.id}/edit`} className="text-xs text-brand hover:underline">
+                          <Link href={`/rooms/${p.id}/edit`} prefetch={false} className="text-xs text-brand hover:underline">
                             Add the services you provide (tiffin, laundry, cleaning…)
                           </Link>
                         )}
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-row flex-wrap gap-2 sm:w-36 sm:flex-col">
-                      <ButtonLink href={`/rooms/${p.id}`} variant="secondary" size="sm" fullWidth>View listing</ButtonLink>
-                      <ButtonLink href={`/rooms/${p.id}/edit`} variant="secondary" size="sm" fullWidth icon={<Pencil className="size-3.5" aria-hidden />}>Edit</ButtonLink>
+                      <ButtonLink href={`/rooms/${p.id}`} prefetch={false} variant="secondary" size="sm" fullWidth>View listing</ButtonLink>
+                      <ButtonLink href={`/rooms/${p.id}/edit`} prefetch={false} variant="secondary" size="sm" fullWidth icon={<Pencil className="size-3.5" aria-hidden />}>Edit</ButtonLink>
                       {fresh.state === 'unpaid' && billing && (
                         <Button size="sm" fullWidth onClick={() => setPayFor(showPay ? null : p.id)} icon={<Wallet className="size-3.5" aria-hidden />}>
                           Pay {formatRupees(billing.price_paise)}
@@ -260,7 +260,7 @@ export function PlacesView() {
                           <li key={r.id} className="grid gap-x-4 gap-y-2 p-3 text-sm sm:grid-cols-[1.4fr_1fr_1fr_auto]">
                             <div className="min-w-0">
                               <p className="font-medium text-ink">
-                                {r.profile_id ? <Link href={`/roommates/${r.profile_id}`} className="hover:underline">{r.name}</Link> : r.name}
+                                {r.profile_id ? <Link href={`/roommates/${r.profile_id}`} prefetch={false} className="hover:underline">{r.name}</Link> : r.name}
                                 {r.on_relok && <Badge tone="brand" className="ml-2">On Relok</Badge>}
                                 {r.on_relok && r.shown && <Badge tone="info" className="ml-1">Shown on listing</Badge>}
                               </p>

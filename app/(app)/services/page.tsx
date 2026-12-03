@@ -43,7 +43,7 @@ export default function ServicesPage() {
 
       <section aria-labelledby="how" className="rounded-xl border border-line bg-white p-5">
         <h2 id="how" className="text-base font-semibold text-ink">How it will work</h2>
-        <ol className="mt-4 grid gap-4 sm:grid-cols-3">
+        <ol className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
           {STEPS.map(([title, text], i) => (
             <li key={title} className="flex gap-3">
               <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-line text-sm font-semibold text-ink">
@@ -60,7 +60,7 @@ export default function ServicesPage() {
 
       <section aria-labelledby="categories" className="space-y-3">
         <h2 id="categories" className="text-base font-semibold text-ink">What you will find</h2>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {CATEGORIES.map(({ icon: Icon, title, examples }) => (
             <li key={title} className="rounded-xl border border-line bg-white p-4">
               <Icon className="size-5 text-brand" aria-hidden />
@@ -72,7 +72,7 @@ export default function ServicesPage() {
       </section>
 
       <p className="rounded-xl border border-dashed border-line bg-white p-4 text-sm text-muted">
-        Starting in Ahmedabad and Gandhinagar. Until then, room owners can mention services like a cook, tiffin or
+        Starting in Gandhinagar. Until then, room owners can mention services like a cook, tiffin or
         laundry in their listing under &ldquo;Anything else included&rdquo;.
       </p>
     </PageContainer>

@@ -89,7 +89,7 @@ export function LivingSection({
             {rows.map((r) => (
               <li key={r.id} className="rounded-lg border border-line p-3 text-sm">
                 <div className="flex items-start justify-between gap-2">
-                  <Link href={`/rooms/${r.property_id}`} className="font-medium text-ink hover:underline">{r.title}</Link>
+                  <Link href={`/rooms/${r.property_id}`} prefetch={false} className="font-medium text-ink hover:underline">{r.title}</Link>
                   {r.status === 'pending' ? <Badge tone="warn">Waiting for owner</Badge> : <Badge tone="brand">Confirmed</Badge>}
                 </div>
                 <p className="text-xs text-muted">{[r.locality, r.city].filter(Boolean).join(', ')}{r.owner_name ? ` · owner ${r.owner_name}` : ''}</p>

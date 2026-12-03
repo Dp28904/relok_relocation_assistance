@@ -10,7 +10,7 @@ export const FAQ: FaqGroup[] = [
     title: 'Finding a room or a roommate',
     items: [
       { q: 'Is Relok free?', a: 'Yes for people looking for a room or a roommate: browsing and messaging cost nothing, and Relok never asks you to pay to see a listing or to message someone. Owners pay a small fee to keep a listing live after their first free one.' },
-      { q: 'Which cities does Relok cover?', a: 'Ahmedabad and Gandhinagar for now. We will add more cities once these two work well.' },
+      { q: 'Which cities does Relok cover?', a: 'Gandhinagar, across all 30 sectors and the areas around it. Ahmedabad is coming soon, and we will add more cities once Gandhinagar works well.' },
       { q: 'How do Matches work?', a: 'Fill in your budget, habits and house rules. Relok ranks people whose answers fit yours best, and tells you why.' },
       { q: 'How do I contact an owner?', a: 'Open the listing and tap Message. Chats happen inside Relok, so you do not have to share your phone number.' },
       { q: 'What does "Who lives here" show?', a: 'Only people who live there, are on Relok, were confirmed by the owner and chose to be shown. You see a first name and a job, nothing else.' },

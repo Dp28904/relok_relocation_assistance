@@ -2,6 +2,7 @@
 import type { Database, Json } from '@/lib/types/database'
 import type { ListingCardRow, ListingDetailRow } from '@/lib/types/rows'
 import { BaseRepository, unwrap, unwrapOne } from './base'
+import { searchTerm } from '@/lib/search'
 
 type Tables = Database['public']['Tables']
 
@@ -30,6 +31,10 @@ export interface ListingFilters {
   minRent?: number
   maxRent?: number
   propertyType?: Database['public']['Enums']['property_type']
+  /** Any of these kinds (a "shared room" is PG, Hostel or Co-Living). */
+  propertyTypes?: Database['public']['Enums']['property_type'][]
+  /** Words in the title, area, address or description. */
+  search?: string
 }
 
 export type ListingStatus = 'active' | 'paused' | 'deleted'
@@ -52,6 +57,9 @@ export class PropertiesRepository extends BaseRepository {
     if (filters.minRent != null) query = query.gte('monthly_rent', filters.minRent)
     if (filters.maxRent != null) query = query.lte('monthly_rent', filters.maxRent)
     if (filters.propertyType) query = query.eq('property_type', filters.propertyType)
+    if (filters.propertyTypes?.length) query = query.in('property_type', filters.propertyTypes)
+    const words = searchTerm(filters.search)
+    if (words) query = query.or(['title', 'locality', 'address', 'description'].map((c) => `${c}.ilike.%${words}%`).join(','))
 
     return unwrap<ListingCardRow[] | null>(await query) ?? []
   }

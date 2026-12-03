@@ -141,7 +141,7 @@ export function PaymentsPanel({ stats, run }: { stats?: AdminDashboard['revenue'
                 </p>
                 <p className="text-sm text-body">
                   {p.propertyId && !p.propertyDeleted ? (
-                    <Link href={`/rooms/${p.propertyId}`} className="text-brand hover:underline">{p.propertyTitle}</Link>
+                    <Link href={`/rooms/${p.propertyId}`} prefetch={false} className="text-brand hover:underline">{p.propertyTitle}</Link>
                   ) : (
                     p.propertyTitle ?? 'Listing removed'
                   )}

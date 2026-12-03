@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { BedDouble, Search, SearchX, Users } from 'lucide-react';
 import { getMarketplaceData } from '@/actions/marketplace.actions';
@@ -9,12 +9,15 @@ import { PageHeader } from '@/components/layout/PageContainer';
 import { EmptyState, Skeleton } from '@/components/common/EmptyState';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { inputClasses, selectClasses } from '@/components/ui/Input';
-import { CITIES } from '@/lib/format';
+import { CitySelect } from '@/components/common/CitySelect';
 import { ListingCard } from './ListingCard';
 import { RoommateCard } from './RoommateCard';
 import { GettingStarted } from './GettingStarted';
-import { asCity, exampleArea } from '@/lib/cities';
+import { exampleArea } from '@/lib/cities';
 import { knownArea } from '@/lib/geo';
+import { exploreStart } from '../lib/query';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { EXPLORE_MAX, EXPLORE_PAGE } from '@/lib/explore';
 import { AreaPicker, AreaSections } from './AreaPicker';
 
 type Tab = 'rooms' | 'people';
@@ -26,55 +29,63 @@ const RENT_CAPS = [10000, 15000, 20000, 30000];
  * Explore. `home` is the member's own city and neighbourhood (from their profile): the page opens on
  * that area, listing its rooms and people first, then the areas around it, then the rest of the city.
  */
-export function MarketplaceView({ home }: { home: { city: string; area: string | null } }) {
+export function MarketplaceView({
+  home,
+  initial,
+}: {
+  home: { city: string; area: string | null };
+  /** The first results, fetched by the page on the server for this city and area. */
+  initial?: { city: string; area: string; roomType: string; result: Awaited<ReturnType<typeof getMarketplaceData>> };
+}) {
   const params = useSearchParams();
-  const mode = params.get('mode');
 
-  const [city, setCity] = useState<string>(asCity(params.get('city') ?? home.city));
-  // From the link if it names an area of this city, otherwise their own area when browsing their own city.
-  const [area, setArea] = useState<string>(
-    knownArea(city, params.get('area')) ?? (city === home.city ? knownArea(city, home.area) ?? '' : '')
-  );
+  const start = exploreStart((k) => params.get(k), home);
+  const [city, setCity] = useState<string>(start.city);
+  const [area, setArea] = useState<string>(start.area);
   const [tab, setTab] = useState<Tab>(params.get('tab') === 'people' ? 'people' : 'rooms');
   const [query, setQuery] = useState('');
-  const [roomType, setRoomType] = useState<string>(
-    mode === 'private' ? 'Private Room' : mode === 'shared' ? 'Shared Room' : ''
-  );
+  const [roomType, setRoomType] = useState<string>(start.roomType);
   const [maxRent, setMaxRent] = useState<number | null>(null);
+  /** How many rows to ask for: one page to begin with, "Show more" adds a page. */
+  const [limit, setLimit] = useState<number>(EXPLORE_PAGE);
 
-  // One server action returns rooms and people for the city.
-  const { data, error, isLoading, reload } = useServerData(() => getMarketplaceData({ city, area: area || undefined }), [city, area]);
+  // Search words, room type and rent limit are applied by the database, so they cover the whole city and not
+  // only the first page. The search box waits for a pause in typing before it asks.
+  const q = useDebouncedValue(query.trim(), 300);
+  const wanted = { city, area: area || undefined, q: q || undefined, roomType: (roomType || undefined) as 'Private Room' | 'Shared Room' | 'Entire Flat' | undefined, maxRent: maxRent ?? undefined, limit };
 
-  const changeCity = (next: string) => {
-    setCity(next);
-    setArea(next === home.city ? knownArea(next, home.area) ?? '' : '');
+  // One server action returns rooms and people for the city. The page already fetched the first page on the
+  // server (for the city, area and room type in the link), so opening Explore costs no second request.
+  const seed =
+    initial && !q && !maxRent && limit === EXPLORE_PAGE && initial.city === start.city && initial.area === start.area && initial.roomType === start.roomType
+      ? initial.result
+      : null;
+  const { data, error, isLoading, reload } = useServerData(() => getMarketplaceData(wanted), [city, area, q, roomType, maxRent, limit], seed);
+
+  // Any change of what is asked for starts again from the first page.
+  const fresh = (change: () => void) => {
+    setLimit(EXPLORE_PAGE);
+    change();
   };
+  const changeCity = (next: string) =>
+    fresh(() => {
+      setCity(next);
+      setArea(next === home.city ? knownArea(next, home.area) ?? '' : '');
+    });
 
-  const q = query.trim().toLowerCase();
-  const rooms = useMemo(
-    () =>
-      (data?.rooms ?? []).filter(
-        (r) =>
-          (!q || `${r.title} ${r.location} ${r.description}`.toLowerCase().includes(q)) &&
-          (!roomType || r.sharingType === roomType) &&
-          (maxRent == null || r.rent <= maxRent)
-      ),
-    [data, q, roomType, maxRent]
-  );
-  const people = useMemo(
-    () =>
-      (data?.roommates ?? []).filter(
-        (p) => !q || `${p.name} ${p.occupation} ${p.bio} ${p.locality ?? ''}`.toLowerCase().includes(q)
-      ),
-    [data, q]
-  );
+  const rooms = data?.rooms ?? [];
+  const people = data?.roommates ?? [];
 
-  const filtersActive = !!(q || roomType || maxRent);
-  const clearFilters = () => {
-    setQuery('');
-    setRoomType('');
-    setMaxRent(null);
-  };
+  const filtersActive = !!(query.trim() || roomType || maxRent);
+  const clearFilters = () =>
+    fresh(() => {
+      setQuery('');
+      setRoomType('');
+      setMaxRent(null);
+    });
+  const more = tab === 'rooms' ? data?.hasMoreRooms : data?.hasMorePeople;
+  // Counts say "30+" while there is more to show.
+  const countLabel = (n: number, hasMore?: boolean) => (hasMore ? `${n}+` : `${n}`);
 
   return (
     <>
@@ -97,21 +108,17 @@ export function MarketplaceView({ home }: { home: { city: string; area: string |
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" aria-hidden />
           <input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => fresh(() => setQuery(e.target.value))}
             placeholder={tab === 'rooms' ? `Search by area or title, e.g. ${exampleArea(city)}` : 'Search by name, job or area'}
             className={`${inputClasses} pl-9`}
           />
         </label>
         <div className="flex flex-wrap gap-2">
-          <select aria-label="City" value={city} onChange={(e) => changeCity(e.target.value)} className={selectClasses}>
-            {CITIES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-          <AreaPicker city={city} value={area} onChange={setArea} />
+          <CitySelect aria-label="City" value={city} onChange={changeCity} className={selectClasses} />
+          <AreaPicker city={city} value={area} onChange={(a) => fresh(() => setArea(a))} />
           {tab === 'rooms' && (
             <>
-              <select aria-label="Room type" value={roomType} onChange={(e) => setRoomType(e.target.value)} className={selectClasses}>
+              <select aria-label="Room type" value={roomType} onChange={(e) => fresh(() => setRoomType(e.target.value))} className={selectClasses}>
                 <option value="">Any room type</option>
                 {ROOM_TYPES.map((t) => (
                   <option key={t}>{t}</option>
@@ -120,7 +127,7 @@ export function MarketplaceView({ home }: { home: { city: string; area: string |
               <select
                 aria-label="Maximum rent"
                 value={maxRent ?? ''}
-                onChange={(e) => setMaxRent(e.target.value ? Number(e.target.value) : null)}
+                onChange={(e) => fresh(() => setMaxRent(e.target.value ? Number(e.target.value) : null))}
                 className={selectClasses}
               >
                 <option value="">Any rent</option>
@@ -140,8 +147,8 @@ export function MarketplaceView({ home }: { home: { city: string; area: string |
         <div role="tablist" aria-label="What to show" className="inline-flex rounded-lg border border-line bg-white p-1">
           {(
             [
-              { id: 'rooms', label: 'Rooms', icon: BedDouble, count: rooms.length },
-              { id: 'people', label: 'Roommates', icon: Users, count: people.length },
+              { id: 'rooms', label: 'Rooms', icon: BedDouble, count: countLabel(rooms.length, data?.hasMoreRooms) },
+              { id: 'people', label: 'Roommates', icon: Users, count: countLabel(people.length, data?.hasMorePeople) },
             ] as const
           ).map(({ id, label, icon: Icon, count }) => (
             <button
@@ -176,7 +183,7 @@ export function MarketplaceView({ home }: { home: { city: string; area: string |
       )}
 
       {isLoading && !data ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-72" />
           ))}
@@ -212,6 +219,19 @@ export function MarketplaceView({ home }: { home: { city: string; area: string |
           title={q ? 'Nobody matches that search' : `No one is looking in ${city} yet`}
           description={q ? 'Try a different name, job or area.' : 'Check another city. New people join every day.'}
         />
+      )}
+
+      {more && limit < EXPLORE_MAX && (
+        <div className="flex justify-center pt-2">
+          <Button variant="secondary" fullWidth={false} isLoading={isLoading} onClick={() => setLimit((n) => Math.min(EXPLORE_MAX, n + EXPLORE_PAGE))}>
+            Show more {tab === 'rooms' ? 'rooms' : 'people'}
+          </Button>
+        </div>
+      )}
+      {more && limit >= EXPLORE_MAX && (
+        <p role="status" className="pt-2 text-center text-sm text-muted">
+          Showing the first {limit}. Narrow it down with a search, an area or a rent limit to see the rest.
+        </p>
       )}
     </>
   );

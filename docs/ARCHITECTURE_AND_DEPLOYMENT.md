@@ -17,7 +17,7 @@ Reviewed 2 December 2026, against Next.js 16.2, React 19, supabase-js 2.110.
 | Data correctness | Good | Typed end to end from generated database types. |
 | Latency / round trips | Good | See §2.1. First load of Explore, Matches and Profile still happens in the browser (§3.1). |
 | Placeholder data | None | Invented ages, scores and chat details were removed; missing data shows as missing. |
-| Tests | Yes | 78 unit tests, 80 database checks. No automated browser tests (§3.4). |
+| Tests | Yes | 169 unit tests, 286 database checks, and a browser regression suite for every role (`npm run e2e`, about 140 checks). |
 | CI | Yes | `.github/workflows/ci.yml`: types, lint, tests, build, database, dependency audit. |
 | Monitoring | Ready | Sentry (set `SENTRY_DSN`), `/api/health` for uptime checks, startup config validation. |
 | Legal | Drafts | Terms, Privacy, consent and data rights are built; a lawyer must review the text. |
@@ -99,10 +99,12 @@ export default async function HomePage({ searchParams }) {
 Removed: the old intent screens, legacy `app/app/*` redirects, unused providers and components, the Vite-era service worker (replaced by a minimal offline fallback), the static data files and the old onboarding and chat implementations.
 
 ### 3.4 Remaining ideas, none blocking
-- Browser end-to-end tests (Playwright) for sign-up, posting and chat.
-- "Load more" pagination on Explore and Matches (they load the first page only).
+- ~~Browser end-to-end tests~~: done, `npm run e2e` (puppeteer-core, every role; see e2e/README.md). Real sign-up with a
+  confirmation email and the Google/Facebook buttons are not automated (they need a real inbox and provider accounts).
+- ~~"Load more" on Explore~~: done. Search, room type and rent limit are applied by the database and "Show more" adds
+  30 rows at a time (up to 150). Matches still loads its first 50 people.
 - Approximate listing locations until the owner replies.
-- MFA for admin accounts, and an audit log (SECURITY.md §8).
+- ~~MFA for admin accounts, and an audit log~~: done (migration 024).
 
 ---
 

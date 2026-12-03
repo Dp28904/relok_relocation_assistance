@@ -24,6 +24,9 @@ export function usePostingWizard(initial: Partial<PostingForm> = {}, draftFor?: 
   /** The listing was saved but is not live yet: it waits for its payment (paid listings). */
   const [needsPayment, setNeedsPayment] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  // Synchronous guards (state is stale inside a second tap's closure): a publish is running, and the listing it created.
+  const publishing = useRef(false);
+  const createdId = useRef<string | null>(null);
 
   // Latest photos for the async publish loop (state is stale inside closures).
   const photosRef = useRef<PhotoDraft[]>([]);
@@ -145,10 +148,14 @@ export function usePostingWizard(initial: Partial<PostingForm> = {}, draftFor?: 
    *   3. record them on the listing, in the person's order, in batches
    */
   const publish = useCallback(async () => {
+    // `busy` only disables the button after React re-renders, so a quick double tap would start two
+    // publishes and create two listings. This flag is set in the same tick as the first tap.
+    if (publishing.current) return;
+    publishing.current = true;
     setBusy(true);
     setError('');
     try {
-      let id = listingId;
+      let id = listingId ?? createdId.current;
       if (!id) {
         const issues = problems(form);
         if (issues.length) {
@@ -162,6 +169,7 @@ export function usePostingWizard(initial: Partial<PostingForm> = {}, draftFor?: 
           return;
         }
         id = res.data.id;
+        createdId.current = id;
         setListingId(id);
         setNeedsPayment(res.data.needsPayment);
         clearDraft(); // the listing exists now; a retry of the photos must not bring the old draft back
@@ -220,6 +228,7 @@ export function usePostingWizard(initial: Partial<PostingForm> = {}, draftFor?: 
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
     } finally {
+      publishing.current = false;
       setBusy(false);
       setProgress(null);
     }
@@ -238,6 +247,7 @@ export function usePostingWizard(initial: Partial<PostingForm> = {}, draftFor?: 
     setStep(1);
     setError('');
     setListingId(null);
+    createdId.current = null;
     setNeedsPayment(false);
     setProgress(null);
   }, [clearDraft]);

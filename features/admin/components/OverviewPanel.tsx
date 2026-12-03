@@ -98,7 +98,7 @@ export function OverviewPanel({ data, go }: { data: AdminDashboard; go: Goto }) 
             <CheckCircle2 className="size-5 text-brand" aria-hidden /> All clear: no reports waiting, nobody suspended, nothing hidden.
           </div>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {attention.map((a) => (
               <li key={a.key}>
                 <button
@@ -171,7 +171,7 @@ export function OverviewPanel({ data, go }: { data: AdminDashboard; go: Goto }) 
             hint="average, closed reports"
           />
         </TileGrid>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Panel title="Pending reports by what was reported">
             <HBars
               rows={[
@@ -212,7 +212,7 @@ export function OverviewPanel({ data, go }: { data: AdminDashboard; go: Goto }) 
           </div>
         }
       >
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Panel><TrendBars data={series('members')} label="New members" /></Panel>
           <Panel><TrendBars data={series('listings')} label="New listings" /></Panel>
           <Panel><TrendBars data={series('messages')} label="Messages sent" color="#0ea5e9" /></Panel>
@@ -227,7 +227,7 @@ export function OverviewPanel({ data, go }: { data: AdminDashboard; go: Goto }) 
       </Section>
 
       {/* ---------------------------------------------------------------- funnel + cities */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel title="From sign-up to conversation">
           <HBars
             max={Math.max(1, f.signed_up)}
@@ -270,7 +270,7 @@ export function OverviewPanel({ data, go }: { data: AdminDashboard; go: Goto }) 
         </Panel>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel title="Live listings by type">
           <HBars
             rows={data.by_type.map((t) => ({ label: TYPE_LABEL[t.type] ?? t.type, value: t.count, hint: t.avg_rent ? `avg ${rupees(t.avg_rent)}` : undefined }))}

@@ -40,3 +40,6 @@ supabase/.temp
 .sentryclirc
 .vscode
 .idea
+
+# e2e screenshots and report
+/e2e/out/

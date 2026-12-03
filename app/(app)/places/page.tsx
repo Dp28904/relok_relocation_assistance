@@ -1,6 +1,7 @@
 import React from 'react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PlacesView } from '@/features/places/PlacesView';
+import { getMyPlaces } from '@/actions/residents.actions';
 
 export const metadata = {
   title: 'My places · Relok',
@@ -9,10 +10,12 @@ export const metadata = {
 
 export const dynamic = 'force-dynamic';
 
-export default function PlacesPage() {
+export default async function PlacesPage() {
+  // Fetched here with the same action the browser would call, so the page opens with its data.
+  const initial = await getMyPlaces();
   return (
     <PageContainer>
-      <PlacesView />
+      <PlacesView initial={initial} />
     </PageContainer>
   );
 }

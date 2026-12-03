@@ -75,7 +75,7 @@ export default async function RoommatePage({ params }: { params: Promise<{ id: s
         <ArrowLeft className="size-4" aria-hidden /> Back to roommates
       </Link>
 
-      <div className="grid gap-6 md:grid-cols-[1fr_280px]">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[1fr_280px]">
         <div className="space-y-6">
           <section className="flex items-start gap-4 rounded-xl border border-line bg-white p-5">
             <Avatar name={person.full_name} src={person.avatar_url} size="xl" />

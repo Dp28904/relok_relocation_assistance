@@ -7,7 +7,8 @@ const eslintConfig = [
       ".next/**",
       "node_modules/**",
       "dist/**",
-      "build/**"
+      "build/**",
+      "e2e/out/**"
     ],
   },
   {

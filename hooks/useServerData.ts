@@ -15,15 +15,25 @@ const NETWORK_ERROR = 'Could not reach the server. Check your connection and try
  *
  *   const { data, error, isLoading, reload } =
  *     useServerData(() => getMarketplaceData(city), [city]);
+ *
+ * `initial` is the same action's result fetched by the server page. When it succeeded, the first render
+ * already has the data and the first fetch is skipped: no second round trip after the page loads. Later
+ * changes of `deps` and reload() fetch as usual.
  */
-export function useServerData<T>(load: () => Promise<ActionResult<T>>, deps: DependencyList) {
-  const [data, setData] = useState<T | null>(null);
+export function useServerData<T>(load: () => Promise<ActionResult<T>>, deps: DependencyList, initial?: ActionResult<T> | null) {
+  const seeded = initial?.success ? initial.data : null;
+  const [data, setData] = useState<T | null>(seeded);
   const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(seeded === null);
   const [version, setVersion] = useState(0);
   const latest = useRef(0);
+  const skipFirst = useRef(seeded !== null);
 
   useEffect(() => {
+    if (skipFirst.current) {
+      skipFirst.current = false;
+      return;
+    }
     const request = ++latest.current;
     setIsLoading(true);
     setError(null);

@@ -13,7 +13,7 @@ export default function OpenGraphImage() {
           <div style={{ fontSize: 52, fontWeight: 700 }}>Relok</div>
         </div>
         <div style={{ marginTop: 48, fontSize: 68, fontWeight: 700, lineHeight: 1.1 }}>Find a room, and a roommate you&apos;ll get along with.</div>
-        <div style={{ marginTop: 32, fontSize: 32, color: '#64748B' }}>Ahmedabad · Gandhinagar</div>
+        <div style={{ marginTop: 32, fontSize: 32, color: '#64748B' }}>Made for Gandhinagar</div>
       </div>
     ),
     size

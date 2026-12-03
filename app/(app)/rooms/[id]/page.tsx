@@ -121,7 +121,7 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
 
       <RoomGallery photos={gallery} title={room.title} />
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_340px]">
         <div className="space-y-8">
           <div>
             <div className="flex flex-wrap gap-2">
@@ -190,10 +190,10 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
           <section aria-labelledby="people">
             <h2 id="people" className="text-base font-semibold text-ink">{tenantPosted ? 'Who you would be sharing with' : 'Who lives here'}</h2>
             {residents.length > 0 ? (
-              <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+              <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {residents.map((r) => (
                   <li key={r.profile_id}>
-                    <Link href={`/roommates/${r.profile_id}`} className="flex items-center gap-3 rounded-xl border border-line bg-white p-3.5 transition-shadow hover:shadow-sm">
+                    <Link href={`/roommates/${r.profile_id}`} prefetch={false} className="flex items-center gap-3 rounded-xl border border-line bg-white p-3.5 transition-shadow hover:shadow-sm">
                       <Avatar name={r.first_name} />
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium text-ink">{r.first_name}</span>

@@ -5,6 +5,8 @@ import { MarketplaceView } from '@/features/marketplace/components/MarketplaceVi
 import { getViewer } from '@/lib/viewer';
 import { areaMentioned } from '@/lib/geo';
 import { DEFAULT_CITY } from '@/lib/cities';
+import { getMarketplaceData } from '@/actions/marketplace.actions';
+import { exploreStart } from '@/features/marketplace/lib/query';
 
 export const metadata = {
   title: 'Explore · Relok',
@@ -13,16 +15,24 @@ export const metadata = {
 
 export const dynamic = 'force-dynamic';
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // The app shell already loaded the viewer (cached), so this costs nothing.
   const viewer = await getViewer();
   // Owners list places, they do not search for one: their home is My places.
   if (viewer?.role === 'owner') redirect('/places');
 
+  const city = viewer?.city ?? DEFAULT_CITY;
+  const home = { city, area: areaMentioned(city, viewer?.locality) };
+  // Fetch the first results here, with the same action the browser would call, so the page arrives with its
+  // rooms in it instead of loading them in a second request after it opens.
+  const sp = await searchParams;
+  const start = exploreStart((k) => (Array.isArray(sp[k]) ? sp[k]![0] : (sp[k] as string | undefined)), home);
+  const result = await getMarketplaceData({ city: start.city, area: start.area || undefined, roomType: start.roomType || undefined });
+
   return (
     <PageContainer>
       <Suspense>
-        <MarketplaceView home={{ city: viewer?.city ?? DEFAULT_CITY, area: areaMentioned(viewer?.city ?? DEFAULT_CITY, viewer?.locality) }} />
+        <MarketplaceView home={home} initial={{ ...start, result }} />
       </Suspense>
     </PageContainer>
   );

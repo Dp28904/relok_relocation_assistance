@@ -2,13 +2,14 @@
 
 import React from 'react';
 import { Input, inputClasses, selectClasses } from '@/components/ui/Input';
-import { CITY_OPTIONS, AMENITIES, KINDS, parseAmount, type PostingForm } from '../lib/form';
+import { AMENITIES, KINDS, parseAmount, type PostingForm } from '../lib/form';
 import {
   SERVICES, BATHROOM, BILLS, BROKERAGE, BUILDING, FIELDS_BY_KIND, KITCHEN, LAYOUTS, MEALS, NEARBY, OCCUPANCY, POSTED_BY,
   RESIDENTS, SUITABLE_FOR, type Option,
 } from '@/lib/listing-options';
 import { LocalityOptions } from '@/components/ui/LocalityOptions';
 import { rupees } from '@/lib/format';
+import { CitySelect } from '@/components/common/CitySelect';
 
 type Update = (fields: Partial<PostingForm>) => void;
 interface StepProps {
@@ -97,7 +98,7 @@ export function BasicsStep({ form, update }: StepProps) {
     <div className="space-y-6">
       <fieldset>
         <legend className="mb-2 text-sm font-medium text-ink">What are you renting out?</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {KINDS.map((t) => (
             <button
               key={t.key}
@@ -149,7 +150,7 @@ export function BasicsStep({ form, update }: StepProps) {
         helperText="Optional. Write it any way you like. If you leave it empty, we'll write one for you."
       />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Input
           label="Monthly rent (₹) *"
           value={form.rent}
@@ -269,7 +270,7 @@ export function PlaceStep({ form, update }: StepProps) {
         <PickMany options={NEARBY} value={form.nearby} onChange={(nearby) => update({ nearby })} />
       </Group>
 
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <Group title="Brokerage">
           <PickOne options={BROKERAGE} value={form.brokerage} onChange={(brokerage) => update({ brokerage })} />
         </Group>
@@ -297,7 +298,7 @@ export function DetailsStep({ form, update }: StepProps) {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {!wholePlace && (
           <Input label="Bedrooms in the home" value={form.bedrooms} onChange={(e) => update({ bedrooms: e.target.value })} placeholder="e.g. 3" />
         )}
@@ -388,7 +389,7 @@ export function PreferencesStep({ form, update }: StepProps) {
           onChange={(v) => update({ food: (v || 'Both') as PostingForm['food'] })}
         />
       </Group>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Toggle checked={form.smoking} onChange={(smoking) => update({ smoking })} label="Smoking is allowed" />
         <Toggle checked={form.pets} onChange={(pets) => update({ pets })} label="Pets are allowed" />
       </div>
@@ -421,13 +422,9 @@ export function PreferencesStep({ form, update }: StepProps) {
 export function LocationStep({ form, update }: StepProps) {
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="City *">
-          <select className={selectClasses + ' w-full'} value={form.city} onChange={(e) => update({ city: e.target.value, locality: '' })}>
-            {CITY_OPTIONS.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
+          <CitySelect className={selectClasses + ' w-full'} value={form.city} onChange={(city) => update({ city, locality: '' })} />
         </Field>
         <Field label="Area *" hint="So people can find your listing when they search an area.">
           <select className={selectClasses + ' w-full'} value={form.locality} onChange={(e) => update({ locality: e.target.value })}>

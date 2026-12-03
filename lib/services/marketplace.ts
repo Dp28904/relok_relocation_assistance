@@ -13,6 +13,8 @@ import type { Page, RoomListing, RoommateCard } from '@/types'
 
 /** How many recent city-wide rows are ranked when an area is chosen (the area's own rows are fetched separately). */
 const CITY_POOL = 90
+/** The pool grows with the page size, so "show more" still has ranked rows to show. */
+const poolFor = (limit: number) => Math.max(CITY_POOL, limit * 3)
 
 type Ranked = { areaTier?: 'here' | 'near' | 'elsewhere'; areaKm?: number }
 
@@ -44,7 +46,7 @@ export async function findListingCards(
 
   const [inArea, cityWide, savedIds] = await Promise.all([
     repo.findActive({ ...listingFilters, locality: area }, limit, 0),
-    repo.findActive(listingFilters, CITY_POOL, 0),
+    repo.findActive(listingFilters, poolFor(limit), 0),
     new FavoritesRepository(db).listPropertyIds(viewerId),
   ])
   const saved = new Set(savedIds)
@@ -70,7 +72,7 @@ export async function findListingCards(
 export async function findRoommateCards(
   db: Db,
   viewerId: string,
-  filters: { city?: string; gender?: string; area?: string | null },
+  filters: { city?: string; gender?: string; area?: string | null; search?: string },
   limit: number,
   offset = 0
 ): Promise<Page<RoommateCard & Ranked>> {
@@ -90,7 +92,7 @@ export async function findRoommateCards(
 
   const [inArea, cityWide, viewerPrefs] = await Promise.all([
     repo.searchRoommates({ ...rest, locality: area, excludeUserId: viewerId }, limit, 0),
-    repo.searchRoommates({ ...rest, excludeUserId: viewerId }, CITY_POOL, 0),
+    repo.searchRoommates({ ...rest, excludeUserId: viewerId }, poolFor(limit), 0),
     repo.findMatchPrefs(viewerId),
   ])
   const seen = new Set<string>()

@@ -60,7 +60,7 @@ export default function SafetyPage() {
       </Section>
 
       <Section title="Helplines in India">
-        <ul className="!list-none !pl-0 grid gap-3 sm:grid-cols-3">
+        <ul className="!list-none !pl-0 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {HELPLINES.map(([number, name, note]) => (
             <li key={number} className="rounded-lg border border-line p-4">
               <p className="text-2xl font-semibold text-ink">{number}</p>

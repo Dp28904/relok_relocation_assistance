@@ -9,7 +9,7 @@ import { EmptyState, Skeleton } from '@/components/common/EmptyState';
 import { ButtonLink } from '@/components/ui/Button';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { selectClasses } from '@/components/ui/Input';
-import { CITIES } from '@/lib/format';
+import { CitySelect } from '@/components/common/CitySelect';
 import { RoommateCard } from '@/features/marketplace/components/RoommateCard';
 import { asCity } from '@/lib/cities';
 import { knownArea } from '@/lib/geo';
@@ -20,7 +20,14 @@ import { AreaPicker, AreaSections } from '@/features/marketplace/components/Area
  * People looking for a roommate, with the reasons for each score. Opens on the member's own area:
  * its people first, then nearby areas, then the rest of the city; best fit first inside each group.
  */
-export function MatchesView({ home }: { home: { city: string; area: string | null } }) {
+export function MatchesView({
+  home,
+  initial,
+}: {
+  home: { city: string; area: string | null };
+  /** The first results, fetched by the page on the server for the member's own city and area. */
+  initial?: { city: string; area: string; result: Awaited<ReturnType<typeof searchRoommates>> };
+}) {
   const [city, setCity] = useState<string>(asCity(home.city));
   const [area, setArea] = useState<string>(knownArea(home.city, home.area) ?? '');
   const changeCity = (next: string) => {
@@ -30,7 +37,8 @@ export function MatchesView({ home }: { home: { city: string; area: string | nul
   const [minScore, setMinScore] = useState(0);
   const [query, setQuery] = useState('');
 
-  const { data, isLoading, error } = useServerData(() => searchRoommates({ city, area: area || undefined, limit: 50 }), [city, area]);
+  const seed = initial && initial.city === asCity(home.city) && initial.area === (knownArea(home.city, home.area) ?? '') ? initial.result : null;
+  const { data, isLoading, error } = useServerData(() => searchRoommates({ city, area: area || undefined, limit: 50 }), [city, area], seed);
   const people = data?.items ?? [];
   const scored = people.some((p) => p.match?.score != null);
 
@@ -67,11 +75,7 @@ export function MatchesView({ home }: { home: { city: string; area: string | nul
       <div className="flex flex-col gap-3 rounded-xl border border-line bg-white p-3 sm:flex-row">
         <SearchInput value={query} onChange={setQuery} placeholder="Search by name, job or area" className="flex-1" />
         <div className="flex gap-2">
-          <select aria-label="City" value={city} onChange={(e) => changeCity(e.target.value)} className={selectClasses}>
-            {CITIES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
+          <CitySelect aria-label="City" value={city} onChange={changeCity} className={selectClasses} />
           <AreaPicker city={city} value={area} onChange={setArea} />
           <select
             aria-label="Minimum match"
@@ -91,7 +95,7 @@ export function MatchesView({ home }: { home: { city: string; area: string | nul
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
 
       {isLoading && !data ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-48" />
           ))}

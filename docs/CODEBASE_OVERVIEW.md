@@ -29,7 +29,7 @@ Relok is a roommate and room-listing marketplace. It launches in **Gandhinagar (
 | Server logic | Server Actions guarded by `defineAction`; no separate API server |
 | Validation | Zod 4 (`lib/validators`) |
 | Monitoring | Sentry (optional), `/api/health` |
-| Tests | Vitest (unit), plain SQL suites for the database (`supabase/tests`) |
+| Tests | Vitest (unit), plain SQL suites for the database (`supabase/tests`), a browser regression suite for every role (`e2e/`) |
 
 Only Gandhinagar and Ahmedabad exist, and Gandhinagar is the default city. `lib/cities.ts` is the single list; the database enforces the same list of cities (migration 016). Gandhinagar lists all 30 sectors plus the suburbs around it (Infocity, GIFT City, Kudasan, Sargasan, Raysan, Koba, Randesan, Pethapur, Palaj, Adalaj and more), shown under 'Sectors' and 'Areas and nearby' headings, and a set of landmarks (Akshardham, Mahatma Mandir, IITGN, PDEU…) that resolve to the area they sit in. Centres come from OpenStreetMap and are approximate. Areas live in code, so adding one needs no migration.
 
@@ -157,7 +157,7 @@ Listings are soft-deleted (`status = 'deleted'`). After any migration, regenerat
 - **New backend operation:** add a `defineAction` in `actions/` with a Zod schema and a repository method. A new table needs a migration with RLS and a test in `supabase/tests`.
 - **New city:** add it to `lib/cities.ts` and to the CHECK constraints in a new migration (see 016).
 - **New listing option:** add it to `lib/listing-options.ts` (single source for the form, the card tags and the validator).
-- **Before pushing:** `npm run check && npm run test:db && npm run build`.
+- **Before pushing:** `npm run check && npm run test:db && npm run build`. Before a release, also `npm run e2e` against staging ([e2e/README.md](../e2e/README.md)).
 
 ## 10. Further reading
 

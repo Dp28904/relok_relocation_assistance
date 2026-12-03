@@ -105,7 +105,7 @@ export function ReportsPanel({ stats, preset, run, isAdmin }: { stats?: AdminDas
 
                 <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink">
                   {r.targetType === 'listing' && r.targetListing ? (
-                    <Link href={`/rooms/${r.targetId}`} className="font-medium text-brand hover:underline">{targetName}</Link>
+                    <Link href={`/rooms/${r.targetId}`} prefetch={false} className="font-medium text-brand hover:underline">{targetName}</Link>
                   ) : (
                     <span className="font-medium">{targetName}</span>
                   )}

@@ -8,6 +8,7 @@ import { Check, Compass, KeyRound, Users } from 'lucide-react';
 import { saveProfileBundle } from '@/actions/profile.actions';
 import { setAccountType } from '@/actions/account.actions';
 import { CITIES, DEFAULT_CITY } from '@/lib/cities';
+import { CitySelect } from '@/components/common/CitySelect';
 import { LocalityOptions } from '@/components/ui/LocalityOptions';
 import { FOOD, SMOKING, TIDINESS } from '@/lib/format';
 import { parseAmount } from '@/features/post/lib/form';
@@ -183,7 +184,7 @@ export function OnboardingFlow({ initialName }: { initialName: string }) {
                 <h1 className="text-2xl font-semibold tracking-tight text-ink">Welcome to Relok. What brings you here?</h1>
                 <p className="mt-1 text-sm text-muted">Pick the one that sounds most like you. It shapes what we show you first, and you can change it any time in Profile.</p>
               </div>
-              <div role="radiogroup" aria-label="How will you use Relok" className="grid gap-3 sm:grid-cols-3">
+              <div role="radiogroup" aria-label="How will you use Relok" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {GOALS.map((g) => {
                   const on = goal === g.id;
                   const Icon = g.icon;
@@ -225,12 +226,10 @@ export function OnboardingFlow({ initialName }: { initialName: string }) {
                 <p className="mt-1 text-sm text-muted">People see this on your profile. You can change it any time.</p>
               </div>
               <Input label="Your name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <label className="flex flex-col gap-1.5">
                   <span className="text-sm font-medium text-ink">City</span>
-                  <select className={selectClasses} value={city} onChange={(e) => { setCity(e.target.value); setLocality(''); }}>
-                    {CITIES.map((c) => <option key={c}>{c}</option>)}
-                  </select>
+                  <CitySelect className={selectClasses} value={city} onChange={(c) => { setCity(c); setLocality(''); }} />
                 </label>
                 <label className="flex flex-col gap-1.5">
                   <span className="text-sm font-medium text-ink">Area <span className="font-normal text-muted">(optional)</span></span>
@@ -256,7 +255,7 @@ export function OnboardingFlow({ initialName }: { initialName: string }) {
               <Choice label="Smoking" options={SMOKERS} value={smoking} onChange={setSmoking} />
               <Choice label="How tidy are you?" options={TIDY} value={tidy} onChange={setTidy} />
               <Choice label="Who would you like to share with?" options={WANTED} value={wanted} onChange={setWanted} />
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Input label="Budget from (₹ per month)" inputMode="numeric" value={budgetMin} onChange={(e) => setBudgetMin(e.target.value)} placeholder="5000" />
                 <Input label="Budget up to (₹ per month)" inputMode="numeric" value={budgetMax} onChange={(e) => setBudgetMax(e.target.value)} placeholder="15000" />
               </div>

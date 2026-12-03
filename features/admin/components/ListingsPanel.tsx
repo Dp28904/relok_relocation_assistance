@@ -137,7 +137,7 @@ export function ListingsPanel({ stats, preset, run, isAdmin }: { stats?: AdminDa
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-2">
                       {l.status !== 'deleted' && (
-                        <Link href={`/rooms/${l.id}`} className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-[13px] font-medium text-ink hover:bg-canvas">
+                        <Link href={`/rooms/${l.id}`} prefetch={false} className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-[13px] font-medium text-ink hover:bg-canvas">
                           View
                         </Link>
                       )}

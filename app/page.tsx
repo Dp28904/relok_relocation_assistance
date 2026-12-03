@@ -52,14 +52,14 @@ export default function LandingPage() {
                 I have an account
               </ButtonLink>
             </div>
-            <p className="mt-6 text-sm text-faint">Made for Gandhinagar, every sector and nearby area. Ahmedabad is open too. Sign in or create an account to see rooms and people.</p>
+            <p className="mt-6 text-sm text-faint">Made for Gandhinagar, every sector and nearby area. Ahmedabad is coming soon. Sign in or create an account to see rooms and people.</p>
           </div>
         </section>
 
         <section aria-labelledby="how" className="border-y border-line bg-canvas">
           <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
             <h2 id="how" className="text-xl font-semibold text-ink">How it works</h2>
-            <ol className="mt-6 grid gap-6 sm:grid-cols-3">
+            <ol className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-3">
               {STEPS.map(([title, text], i) => (
                 <li key={title} className="flex gap-4">
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-line bg-white text-sm font-semibold text-ink">

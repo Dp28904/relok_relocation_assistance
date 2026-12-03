@@ -2,6 +2,7 @@
 import type { Database } from '@/lib/types/database'
 import type { OwnProfileRow, PreferenceSummary, RoommateRow } from '@/lib/types/rows'
 import { BaseRepository, unwrap, unwrapOne } from './base'
+import { searchTerm } from '@/lib/search'
 
 type Tables = Database['public']['Tables']
 type Gender = Database['public']['Enums']['gender_preference']
@@ -89,7 +90,7 @@ export class ProfilesRepository extends BaseRepository {
 
   /** Roommate candidates, newest first. Returns limit + 1 rows for hasMore. */
   async searchRoommates(
-    filters: { city?: string; locality?: string; gender?: string; excludeUserId?: string },
+    filters: { city?: string; locality?: string; gender?: string; excludeUserId?: string; search?: string },
     limit: number,
     offset = 0
   ): Promise<RoommateRow[]> {
@@ -104,6 +105,8 @@ export class ProfilesRepository extends BaseRepository {
     if (filters.locality) query = query.ilike('locality', `%${filters.locality.replace(/[\\%_]/g, '\\$&')}%`)
     if (filters.gender && filters.gender !== 'Any') query = query.eq('gender', filters.gender as Gender)
     if (filters.excludeUserId) query = query.neq('user_id', filters.excludeUserId)
+    const words = searchTerm(filters.search)
+    if (words) query = query.or(['full_name', 'occupation', 'locality', 'bio'].map((c) => `${c}.ilike.%${words}%`).join(','))
 
     return unwrap<RoommateRow[] | null>(await query) ?? []
   }

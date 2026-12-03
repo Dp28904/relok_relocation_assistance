@@ -2,7 +2,7 @@
 
 How sign-in, sign-up, site access and every API endpoint are protected; what was found missing and fixed in the 2 December 2026 review; and the Supabase settings that **must** be turned on before launch.
 
-Code and database rules are verified by `supabase/tests/run.sh` (286 checks) and by the unit tests (`npm test`, 168 tests); both run in CI. The Supabase dashboard settings in §5 cannot be checked from the repo. Until they are on, part of this protection is missing.
+Code and database rules are verified by `supabase/tests/run.sh` (286 checks) and by the unit tests (`npm test`, 169 tests); both run in CI. `npm run e2e` repeats the most important attacks against a running server through the public API (`e2e/suites/06-security.mjs`). The Supabase dashboard settings in §5 cannot be checked from the repo. Until they are on, part of this protection is missing.
 
 ---
 

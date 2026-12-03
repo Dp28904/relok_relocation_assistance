@@ -86,6 +86,7 @@ export function ButtonLink({
   icon,
   iconRight,
   className = '',
+  prefetch,
 }: {
   href: string;
   children: React.ReactNode;
@@ -95,9 +96,14 @@ export function ButtonLink({
   icon?: React.ReactNode;
   iconRight?: React.ReactNode;
   className?: string;
+  /**
+   * false for links to listing or profile pages shown in lists: prefetching one renders that page on the
+   * server (its title needs a database read), so a list of them would cost several queries per view.
+   */
+  prefetch?: boolean;
 }) {
   return (
-    <Link href={href} className={buttonClasses({ variant, size, fullWidth, className })}>
+    <Link href={href} prefetch={prefetch} className={buttonClasses({ variant, size, fullWidth, className })}>
       {icon}
       {children}
       {iconRight}

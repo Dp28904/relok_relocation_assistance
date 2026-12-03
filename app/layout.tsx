@@ -13,7 +13,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
   title: { default: 'Relok: rooms and roommates in Gandhinagar', template: '%s · Relok' },
-  description: 'Find a room for rent and a flatmate you will get along with in Gandhinagar, across all sectors and nearby areas (Ahmedabad too). Rent, deposit and house rules upfront.',
+  description: 'Find a room for rent and a flatmate you will get along with in Gandhinagar, across all sectors and nearby areas. Rent, deposit and house rules upfront.',
   applicationName: 'Relok',
   manifest: '/manifest.json',
   openGraph: { type: 'website', siteName: 'Relok', locale: 'en_IN' },

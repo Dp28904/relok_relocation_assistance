@@ -93,7 +93,7 @@ INSERT INTO seed_people VALUES
  ('harsh@relok.test','Harsh Brahmbhatt','owner',true,false,'Gandhinagar','GIFT City','Male','Real Estate Consultant','1988-10-05','Apartments near GIFT City, Kudasan and Sargasan.','+91 98250 55504',NULL,NULL,NULL,NULL,NULL),
  ('mehul@relok.test','Mehul Broker','owner',true,false,'Ahmedabad','Prahlad Nagar','Male','Broker','1990-01-15','Broker. Demo: one of his listings was hidden by moderators.','+91 98250 55505',NULL,NULL,NULL,NULL,NULL),
  ('suspended@relok.test','Sam Suspended','tenant',false,true,'Ahmedabad','Satellite','Male','Freelancer','1994-03-03','Demo: suspended account. Cannot sign in.',NULL,6000,12000,'Both','Allowed',2),
- ('moderator@relok.test','Meena Moderator','tenant',true,false,'Ahmedabad','Navrangpura','Female','Community Moderator','1994-06-12','Relok moderator. Works the report queue, members, listings and appeals.',NULL,NULL,NULL,NULL,NULL,NULL);
+ ('moderator@relok.test','Meena Moderator','tenant',true,true,'Ahmedabad','Navrangpura','Female','Community Moderator','1994-06-12','Relok moderator. Works the report queue, members, listings and appeals.',NULL,NULL,NULL,NULL,NULL,NULL);
 
 CREATE TEMP TABLE demo ON COMMIT DROP AS
 SELECT s.*, u.id AS uid, p.id AS pid

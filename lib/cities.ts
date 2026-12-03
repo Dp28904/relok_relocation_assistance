@@ -5,7 +5,7 @@
 // data, safe to import from client and server code.
 //
 // Relok launches in Gandhinagar first, so it is the default city and comes first.
-// Ahmedabad is open as well.
+// Ahmedabad is listed but marked coming soon (COMING_SOON_CITIES below).
 //
 // To open a new city: add it here and add it to the CHECK constraints in a
 // new migration (see 016_gujarat_cities.sql and 026_gandhinagar_first.sql).
@@ -179,6 +179,16 @@ export type CityName = keyof typeof CITY_DATA;
 
 /** In display order. */
 export const CITIES = Object.keys(CITY_DATA) as CityName[];
+
+/**
+ * Cities shown in the dropdowns but not open yet. Picking one opens a "coming soon" popup instead
+ * of changing the city. Remove a city from this list to open it.
+ */
+export const COMING_SOON_CITIES: readonly CityName[] = ['Ahmedabad'];
+
+export function isComingSoon(city: string): boolean {
+  return (COMING_SOON_CITIES as readonly string[]).includes(city);
+}
 
 /** The launch city. New accounts, empty forms and unknown values all fall back to it. */
 export const DEFAULT_CITY: CityName = 'Gandhinagar';

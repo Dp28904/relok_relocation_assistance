@@ -16,7 +16,8 @@ import { ListingCard } from '@/features/marketplace/components/ListingCard';
 import { ListingManageBar } from './ListingManageBar';
 import { AccountSection } from './AccountSection';
 import { LivingSection } from './LivingSection';
-import { CITIES, TIDINESS } from '@/lib/format';
+import { CitySelect } from '@/components/common/CitySelect';
+import { TIDINESS } from '@/lib/format';
 import { DEFAULT_CITY, asCity } from '@/lib/cities';
 import { LocalityOptions } from '@/components/ui/LocalityOptions';
 
@@ -52,9 +53,10 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-export function ProfileView() {
-  // One request for the whole screen (profile, listings, saved rooms, email setting, blocked people).
-  const overview = useServerData(() => getProfileOverview(), []);
+export function ProfileView({ initial }: { initial?: Awaited<ReturnType<typeof getProfileOverview>> }) {
+  // One request for the whole screen (profile, listings, saved rooms, email setting, blocked people);
+  // the page already made it on the server, `initial` is its result.
+  const overview = useServerData(() => getProfileOverview(), [], initial);
   const listings = overview.data?.listings;
   const saved = overview.data?.saved;
   const filled = useRef(false);
@@ -167,7 +169,7 @@ export function ProfileView() {
         description="Other members see your name, photo, job, area, bio and living preferences. Your email and phone are never shown."
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
         <form onSubmit={onSave} className="space-y-6" noValidate>
           {/* About you */}
           <section className="rounded-xl border border-line bg-white p-5">
@@ -201,15 +203,11 @@ export function ProfileView() {
             )}
 
             <h2 className="mt-6 text-base font-semibold text-ink">About you</h2>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Input label="Full name" value={form.full_name} onChange={(e) => set('full_name', e.target.value)} required />
               <Input label="Occupation" value={form.occupation} onChange={(e) => set('occupation', e.target.value)} placeholder="e.g. Software engineer" />
               <Field label="City">
-                <select className={selectClass} value={form.city} onChange={(e) => { setForm((f) => ({ ...f, city: e.target.value, locality: '' })); setSavedMsg(''); }}>
-                  {CITIES.map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
+                <CitySelect className={selectClass} value={form.city} onChange={(city) => { setForm((f) => ({ ...f, city, locality: '' })); setSavedMsg(''); }} />
               </Field>
               <Field label="Area">
                 <select className={selectClass} value={form.locality} onChange={(e) => set('locality', e.target.value)}>
@@ -250,7 +248,7 @@ export function ProfileView() {
           <section className="rounded-xl border border-line bg-white p-5">
             <h2 className="text-base font-semibold text-ink">Living preferences</h2>
             <p className="mt-0.5 text-sm text-muted">Used to calculate match scores with other people.</p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Input label="Budget from (₹/month)" type="number" min={0} step={500} value={form.budget_min} onChange={(e) => set('budget_min', e.target.value)} />
               <Input label="Budget up to (₹/month)" type="number" min={0} step={500} value={form.budget_max} onChange={(e) => set('budget_max', e.target.value)} />
               <Field label="Food">
@@ -337,7 +335,7 @@ export function ProfileView() {
           </ButtonLink>
         </div>
         {listings && listings.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {listings.map((l) => (
               <div key={l.id} className="space-y-3">
                 <ListingCard room={l} />
@@ -354,7 +352,7 @@ export function ProfileView() {
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-ink">Saved rooms</h2>
         {saved && saved.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {saved.map((l) => (
               <ListingCard key={l.id} room={l} />
             ))}

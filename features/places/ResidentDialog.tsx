@@ -76,7 +76,7 @@ export function ResidentDialog({
           who are on Relok can choose to show their first name and job there.
         </p>
         <Input label="Name" value={f.name} onChange={(e) => set('name', e.target.value)} autoComplete="off" />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Input label="What they do" value={f.occupation} onChange={(e) => set('occupation', e.target.value)} placeholder="Student, engineer…" />
           <Input label="Phone" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="Optional" />
           <Input label="Moved in" type="date" value={f.moveIn} onChange={(e) => set('moveIn', e.target.value)} />

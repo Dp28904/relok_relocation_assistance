@@ -74,7 +74,7 @@ export function ChatPanel({
         <button type="button" onClick={onBack} aria-label="Back to conversations" className="rounded-md p-1.5 text-muted hover:bg-canvas md:hidden cursor-pointer">
           <ArrowLeft className="size-5" aria-hidden />
         </button>
-        <Link href={`/roommates/${partner.profileId}`} className="flex min-w-0 flex-1 items-center gap-3">
+        <Link href={`/roommates/${partner.profileId}`} prefetch={false} className="flex min-w-0 flex-1 items-center gap-3">
           <Avatar name={partner.name} src={partner.avatarUrl} />
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold text-ink">{partner.name}</span>
@@ -90,7 +90,7 @@ export function ChatPanel({
       </header>
 
       {listing && (
-        <Link href={`/rooms/${listing.id}`} className="flex items-center gap-3 border-b border-line bg-canvas px-3 py-2 text-sm hover:bg-brand-soft/40">
+        <Link href={`/rooms/${listing.id}`} prefetch={false} className="flex items-center gap-3 border-b border-line bg-canvas px-3 py-2 text-sm hover:bg-brand-soft/40">
           <Home className="size-4 shrink-0 text-brand" aria-hidden />
           <span className="min-w-0 flex-1 truncate text-ink">{listing.title}</span>
           <span className="shrink-0 text-muted">{rupees(listing.rent)}/mo</span>

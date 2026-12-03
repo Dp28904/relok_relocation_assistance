@@ -14,6 +14,12 @@ describe('parseAmount reads money however it is typed', () => {
     expect(parseAmount('')).toBeNull();
     expect(parseAmount('negotiable')).toBeNull();
   });
+  it('refuses a negative amount instead of quietly dropping the sign', () => {
+    expect(parseAmount('-500')).toBeNull();
+    expect(parseAmount('- 12k')).toBeNull();
+    expect(parseAmount('−800')).toBeNull();
+    expect(parseAmount('5000-6000')).toBe(5000); // a range still reads its first number
+  });
   it('parseCount falls back and clamps', () => {
     expect(parseCount('', 1)).toBe(1);
     expect(parseCount('abc', 2)).toBe(2);

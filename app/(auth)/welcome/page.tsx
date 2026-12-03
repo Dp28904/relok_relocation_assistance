@@ -9,7 +9,7 @@ export default function WelcomePage() {
   return (
     <AuthLayout
       title="Welcome to Relok"
-      subtitle="Rooms and roommates in Ahmedabad and Gandhinagar."
+      subtitle="Rooms and roommates in Gandhinagar."
       footer={
         <>
           Already have an account?{' '}
