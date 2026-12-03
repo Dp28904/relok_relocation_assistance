@@ -25,6 +25,8 @@ const DETAIL_SELECT = `
 
 export interface ListingFilters {
   city?: string
+  /** Part of the listing's area text, e.g. "Satellite" (wildcards in the value are taken literally). */
+  locality?: string
   minRent?: number
   maxRent?: number
   propertyType?: Database['public']['Enums']['property_type']
@@ -46,6 +48,7 @@ export class PropertiesRepository extends BaseRepository {
       .limit(1, { referencedTable: 'property_images' })
 
     if (filters.city) query = query.eq('city', filters.city)
+    if (filters.locality) query = query.ilike('locality', `%${filters.locality.replace(/[\\%_]/g, '\\$&')}%`)
     if (filters.minRent != null) query = query.gte('monthly_rent', filters.minRent)
     if (filters.maxRent != null) query = query.lte('monthly_rent', filters.maxRent)
     if (filters.propertyType) query = query.eq('property_type', filters.propertyType)
@@ -64,7 +67,7 @@ export class PropertiesRepository extends BaseRepository {
   async findByOwner(ownerId: string, status: ListingStatus | undefined, limit: number): Promise<ListingCardRow[]> {
     let query = this.db
       .from('properties')
-      .select(`${CARD_SELECT}, status`)
+      .select(`${CARD_SELECT}, status, filled_at, auto_paused_at, last_confirmed_at, renew_reminded_at, needs_payment`)
       .eq('owner_id', ownerId)
       .order('created_at', { ascending: false })
       .limit(limit)

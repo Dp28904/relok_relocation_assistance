@@ -8,6 +8,8 @@ import type { Step } from '../hooks/usePostingWizard';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { FormAlert } from '@/components/ui/Input';
 import { rupees } from '@/lib/format';
+import { formatRupees, type BillingConfig } from '@/lib/billing';
+import { PaymentPanel } from '@/features/billing/PaymentPanel';
 
 export function ReviewStep({
   form,
@@ -18,6 +20,7 @@ export function ReviewStep({
   error,
   progress,
   listingId,
+  billing,
 }: {
   form: PostingForm;
   onEdit: (step: Step) => void;
@@ -27,8 +30,11 @@ export function ReviewStep({
   error: string;
   progress: { done: number; total: number } | null;
   listingId: string | null;
+  /** Paid-listing settings; null while loading or when the owner has no fee to pay. */
+  billing?: BillingConfig | null;
 }) {
   const issues = problems(form);
+  const billable = !!billing?.enabled && form.postedBy !== 'tenant' && !listingId;
   const failed = form.photos.filter((p) => p.status === 'failed').length;
   const cover = form.photos[0];
   const sections = Array.from(new Set(form.photos.map((p) => p.category)));
@@ -101,6 +107,22 @@ export function ReviewStep({
         </div>
       )}
 
+      {billable && billing && (
+        <p role="note" className="rounded-lg border border-line bg-canvas px-4 py-3 text-sm text-body">
+          {billing.free_slot_available ? (
+            <>
+              <strong className="text-ink">Your first listing is free for {billing.period_days} days.</strong> After that, keeping a listing live costs{' '}
+              {formatRupees(billing.price_paise)} for each {billing.period_days} days. Any further listing is {formatRupees(billing.price_paise)} before it goes live.
+            </>
+          ) : (
+            <>
+              <strong className="text-ink">This listing goes live after a payment of {formatRupees(billing.price_paise)}</strong> for {billing.period_days} days. You will pay on the next screen
+              and it goes live once we confirm the payment.
+            </>
+          )}
+        </p>
+      )}
+
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
         {listingId && failed > 0 && !busy && (
           <Button variant="secondary" fullWidth={false} onClick={onFinish}>
@@ -115,7 +137,43 @@ export function ReviewStep({
   );
 }
 
-export function PublishedView({ listingId, photoCount, onAnother }: { listingId: string | null; photoCount: number; onAnother: () => void }) {
+export function PublishedView({
+  listingId,
+  photoCount,
+  onAnother,
+  needsPayment = false,
+  billing,
+}: {
+  listingId: string | null;
+  photoCount: number;
+  onAnother: () => void;
+  /** Saved but not live: waiting for its payment. */
+  needsPayment?: boolean;
+  billing?: BillingConfig | null;
+}) {
+  if (needsPayment && listingId && billing) {
+    return (
+      <div className="mx-auto flex max-w-xl flex-col gap-5 px-4 py-10">
+        <div className="text-center">
+          <h2 className="text-xl font-semibold text-ink">Saved. One step left to go live</h2>
+          <p className="mt-1 text-sm text-muted">
+            Your listing is saved{photoCount > 0 ? ` with ${photoCount} photo${photoCount === 1 ? '' : 's'}` : ''} but nobody can see it until the {formatRupees(billing.price_paise)} payment is confirmed.
+            You can leave and pay later from My places.
+          </p>
+        </div>
+        <PaymentPanel propertyId={listingId} billing={billing} payment={null} />
+        <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
+          <ButtonLink href="/places" variant="secondary" size="lg">
+            Go to My places
+          </ButtonLink>
+          <Button variant="secondary" size="lg" fullWidth={false} onClick={onAnother}>
+            Post another room
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col items-center px-4 py-10 text-center">
       <span className="flex size-12 items-center justify-center rounded-full bg-brand-soft text-brand">

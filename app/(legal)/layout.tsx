@@ -11,6 +11,7 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
         <nav className="flex gap-4 text-sm text-muted">
           <Link href="/terms" className="hover:text-ink">Terms</Link>
           <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+          <Link href="/help" className="hover:text-ink">Help</Link>
           <Link href="/contact" className="hover:text-ink">Contact</Link>
         </nav>
       </header>

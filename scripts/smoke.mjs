@@ -36,14 +36,14 @@ await check('health endpoint reports ok', async () => {
   return res.status === 200 && body.status === 'ok' ? null : `status ${res.status} ${JSON.stringify(body)}`;
 });
 
-for (const page of ['/', '/login', '/signup', '/terms', '/privacy', '/contact', '/safety', '/offline']) {
+for (const page of ['/', '/login', '/signup', '/terms', '/privacy', '/contact', '/safety', '/help', '/appeal', '/offline']) {
   await check(`public page ${page}`, status(page, [200]));
 }
 
 // Nothing inside the app may be readable without signing in.
 const ID = '00000000-0000-4000-8000-000000000000';
 for (const page of [
-  '/home', '/matches', '/chats', '/profile', '/post', '/services', '/onboarding', '/admin',
+  '/home', '/matches', '/chats', '/profile', '/post', '/services', '/onboarding', '/admin', '/admin/mfa', '/places',
   `/rooms/${ID}`, `/rooms/${ID}/edit`, `/roommates/${ID}`,
 ]) {
   await check(`protected ${page} redirects to sign-in`, async () => {
@@ -52,6 +52,12 @@ for (const page of [
     return (res.headers.get('location') || '').includes('/login') ? null : 'did not redirect to /login';
   });
 }
+
+await check('the daily listing job refuses callers without the secret', async () => {
+  const none = await get('/api/cron/listing-freshness');
+  const wrong = await get('/api/cron/listing-freshness', { headers: { authorization: 'Bearer not-the-secret' } });
+  return none.status === 401 && wrong.status === 401 ? null : `got ${none.status} and ${wrong.status}, expected 401`;
+});
 
 await check('listing pages are not public anywhere', async () => {
   for (const page of ['/rooms-in/ahmedabad', '/rooms', '/roommates']) {

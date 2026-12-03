@@ -11,7 +11,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { relativeDay } from '@/lib/format';
 import type { AdminDashboard } from '@/lib/types/admin';
 import type { Preset, Runner } from '../nav';
-import { KindBadge, LoadingBlock, ReasonDialog, SegTabs, ShowMore, useAdminList } from './kit';
+import { ExportButton, KindBadge, LoadingBlock, ReasonDialog, SegTabs, ShowMore, useAdminList } from './kit';
 
 type Tab = 'pending' | 'open' | 'in_review' | 'resolved' | 'rejected' | 'all';
 type Kind = '' | 'listing' | 'user';
@@ -23,7 +23,7 @@ const REASONS = ['Spam', 'Fake Listing', 'Inappropriate Content', 'Scam', 'Haras
 type Dialog =
   | { kind: 'resolve' | 'dismiss' | 'suspend' | 'restore' | 'hide' | 'show'; reportId: string; targetId: string; name: string; reason: string };
 
-export function ReportsPanel({ stats, preset, run }: { stats?: AdminDashboard['reports']; preset?: Preset; run: Runner }) {
+export function ReportsPanel({ stats, preset, run, isAdmin }: { stats?: AdminDashboard['reports']; preset?: Preset; run: Runner; isAdmin: boolean }) {
   const initial = (['pending', 'open', 'in_review', 'resolved', 'rejected', 'all'] as Tab[]).find((t) => t === preset?.status) ?? 'pending';
   const [tab, setTab] = useState<Tab>(initial);
   const [target, setTarget] = useState<Kind>('');
@@ -75,7 +75,8 @@ export function ReportsPanel({ stats, preset, run }: { stats?: AdminDashboard['r
             <option key={r} value={r}>{r}</option>
           ))}
         </select>
-        <p className="self-center text-xs text-faint sm:ml-auto">Newest first. Resolve when you took action; dismiss if nothing was wrong.</p>
+        {isAdmin && <ExportButton kind="reports" />}
+        <p className="self-center text-xs text-faint sm:ml-auto">Newest first. Resolve when you took action; dismiss if nothing was wrong. Closing a report emails the person who filed it (never your internal note).</p>
       </div>
 
       {list.isLoading ? (

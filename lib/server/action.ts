@@ -17,7 +17,7 @@
 import 'server-only'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
-import { getAuthUser, isAdmin, SUSPENDED_MESSAGE, type AuthUser } from '@/lib/auth'
+import { getAuthUser, isAdmin, isStaff, staffNeedsMfa, SUSPENDED_MESSAGE, type AuthUser } from '@/lib/auth'
 import { getClientIp } from '@/lib/security/client-ip'
 import { enforce, type RateRule } from '@/lib/security/rate-limit'
 import { AppError, ForbiddenError, UnauthorizedError, type ErrorCode } from '@/lib/errors'
@@ -25,7 +25,8 @@ import type { ActionResult } from '@/types'
 
 export type Db = Awaited<ReturnType<typeof createClient>>
 
-type Access = 'public' | 'user' | 'admin'
+/** 'staff' = admins and moderators; 'admin' = admins only. Both need two-step verification where it is required. */
+type Access = 'public' | 'user' | 'staff' | 'admin'
 
 /** Lets actions whose input is optional (NoInput, `.optional()`, `.default()`) be called with no argument. */
 type ActionArgs<S extends z.ZodTypeAny> = undefined extends z.input<S>
@@ -72,6 +73,12 @@ export function defineAction<S extends z.ZodTypeAny, R, A extends Access = 'user
         if (user.active === false) throw new ForbiddenError(SUSPENDED_MESSAGE)
         if (access === 'admin' && !(await isAdmin(db, user))) {
           throw new ForbiddenError('Admin access required.')
+        }
+        if (access === 'staff' && !isStaff(user)) {
+          throw new ForbiddenError('Staff access required.')
+        }
+        if ((access === 'admin' || access === 'staff') && staffNeedsMfa(user)) {
+          throw new ForbiddenError('Two-step verification is required. Open the Admin page to verify.')
         }
       }
 

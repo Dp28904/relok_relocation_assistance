@@ -5,6 +5,7 @@ import { defineAction, type Db } from '@/lib/server/action'
 import { SafePath } from '@/lib/validators/common'
 import { ForbiddenError, ValidationError } from '@/lib/errors'
 import { SUSPENDED_MESSAGE } from '@/lib/auth'
+import { homeFor } from '@/lib/home'
 import { check, key, record, reset, type RateRule } from '@/lib/security/rate-limit'
 import {
   SignUpSchema,
@@ -116,7 +117,12 @@ export const signInWithEmail = defineAction(
       throw new ForbiddenError(SUSPENDED_MESSAGE)
     }
 
-    return { needsOnboarding: !status.onboarded && status.role === 'tenant', isAdmin: status.role === 'admin' }
+    return {
+      needsOnboarding: !status.onboarded && status.role === 'tenant',
+      isAdmin: status.role === 'admin',
+      /** Where this person lands: /admin, /places (owners) or /home. */
+      home: homeFor(status.role),
+    }
   }
 )
 

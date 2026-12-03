@@ -18,6 +18,14 @@ const ACTION_TEXT: Record<AuditEntry['action'], string> = {
   hide_listing: 'hid the listing',
   show_listing: 'showed the listing',
   report_status: 'updated a report',
+  make_moderator: 'made a moderator',
+  remove_moderator: 'removed moderator access from',
+  export_data: 'exported data',
+  appeal_granted: 'granted an appeal',
+  appeal_declined: 'declined an appeal',
+  payment_approved: 'approved a payment for',
+  payment_rejected: 'rejected a payment for',
+  payments_imported: 'imported a bank statement',
 };
 
 const TYPE_LABEL: Record<string, string> = {
@@ -48,6 +56,24 @@ export function OverviewPanel({ data, go }: { data: AdminDashboard; go: Goto }) 
       title: `${m.suspended} suspended account${m.suspended === 1 ? '' : 's'}`,
       detail: `${m.tenants_suspended} tenant${m.tenants_suspended === 1 ? '' : 's'}, ${m.owners_suspended} owner${m.owners_suspended === 1 ? '' : 's'}. Review if any should be restored.`,
       action: () => go('members', { status: 'suspended' }),
+    },
+    data.revenue.waiting > 0 && {
+      key: 'payments',
+      title: `${data.revenue.waiting} payment${data.revenue.waiting === 1 ? '' : 's'} waiting for you`,
+      detail: 'Owners have paid by UPI and sent the UTR. Match each in your bank to put the listing live.',
+      action: () => go('payments'),
+    },
+    data.inbox.appeals_open > 0 && {
+      key: 'appeals',
+      title: `${data.inbox.appeals_open} suspension appeal${data.inbox.appeals_open === 1 ? '' : 's'} waiting`,
+      detail: 'Suspended people cannot sign in. They are waiting for a person to read their message.',
+      action: () => go('inbox', { section: 'appeals' }),
+    },
+    data.inbox.feedback_new > 0 && {
+      key: 'feedback',
+      title: `${data.inbox.feedback_new} new feedback message${data.inbox.feedback_new === 1 ? '' : 's'}`,
+      detail: 'Problems and ideas from members.',
+      action: () => go('inbox', { section: 'feedback' }),
     },
     l.hidden > 0 && {
       key: 'hidden',
@@ -101,7 +127,7 @@ export function OverviewPanel({ data, go }: { data: AdminDashboard; go: Goto }) 
           <Tile label="All members" value={m.total} hint="including admins" onClick={() => go('members', { kind: 'all', status: 'all' })} />
           <Tile label="Tenants" value={m.tenants} hint="active, looking for a room" onClick={() => go('members', { kind: 'tenant', status: 'active' })} />
           <Tile label="Owners" value={m.owners} hint="active, with listings" onClick={() => go('members', { kind: 'owner', status: 'active' })} />
-          <Tile label="Admins" value={m.admins} onClick={() => go('members', { kind: 'admin', status: 'all' })} />
+          <Tile label="Staff" value={m.admins + m.moderators} hint={`${m.admins} admin${m.admins === 1 ? '' : 's'}, ${m.moderators} moderator${m.moderators === 1 ? '' : 's'}`} onClick={() => go('members', { kind: 'moderator', status: 'all' })} />
           <Tile label="Suspended" value={m.suspended} tone={m.suspended > 0 ? 'alert' : 'default'} hint="cannot sign in" onClick={() => go('members', { kind: 'all', status: 'suspended' })} />
           <Tile label="Joined this week" value={m.new_7d} delta={{ now: m.new_7d, before: m.prev_7d }} hint={`${m.new_30d} in 30 days`} />
         </TileGrid>
@@ -109,14 +135,28 @@ export function OverviewPanel({ data, go }: { data: AdminDashboard; go: Goto }) 
 
       {/* ---------------------------------------------------------------- listings */}
       <Section title="Listings" hint="Live is what members can see right now.">
-        <TileGrid cols={5}>
-          <Tile label="Live" value={l.live} hint="active and visible" onClick={() => go('listings', { status: 'live' })} />
-          <Tile label="Paused" value={l.paused} hint="owner switched off" onClick={() => go('listings', { status: 'paused' })} />
+        <TileGrid cols={7}>
+          <Tile label="Live" value={l.live} hint={l.expiring_soon > 0 ? `${l.expiring_soon} due for confirmation` : 'active and visible'} onClick={() => go('listings', { status: 'live' })} />
+          <Tile label="Paused" value={l.paused} hint="owner switched off, rented or expired" onClick={() => go('listings', { status: 'paused' })} />
+          <Tile label="Rented" value={l.rented} hint="owner found someone" onClick={() => go('listings', { status: 'rented' })} />
+          <Tile label="Expired" value={l.expired} tone={l.expired > 0 ? 'alert' : 'default'} hint="not confirmed in 30 days" onClick={() => go('listings', { status: 'expired' })} />
           <Tile label="Previous" value={l.deleted} hint="deleted by the owner" onClick={() => go('listings', { status: 'deleted' })} />
           <Tile label="Hidden" value={l.hidden} tone={l.hidden > 0 ? 'alert' : 'default'} hint="by a moderator" onClick={() => go('listings', { status: 'hidden' })} />
           <Tile label="Posted this week" value={l.new_7d} delta={{ now: l.new_7d, before: l.prev_7d }} hint={`${l.total} ever`} />
         </TileGrid>
       </Section>
+
+      {/* ---------------------------------------------------------------- money */}
+      {data.revenue.enabled && (
+        <Section title="Money" hint="Owner listing fees, paid by UPI and approved by you.">
+          <TileGrid cols={4}>
+            <Tile label="Earned, last 30 days" value={rupees(data.revenue.approved_30d_paise / 100)} hint={`${data.revenue.approved_30d} payment${data.revenue.approved_30d === 1 ? '' : 's'}`} onClick={() => go('payments')} />
+            <Tile label="Earned in total" value={rupees(data.revenue.approved_total_paise / 100)} hint={`${data.revenue.approved_total} payment${data.revenue.approved_total === 1 ? '' : 's'}`} onClick={() => go('payments')} />
+            <Tile label="Waiting for you" value={data.revenue.waiting} tone={data.revenue.waiting > 0 ? 'alert' : 'default'} hint="UTR sent, not yet matched" onClick={() => go('payments')} />
+            <Tile label="Listings unpaid" value={data.revenue.awaiting_payment} hint="saved, waiting for the owner to pay" />
+          </TileGrid>
+        </Section>
+      )}
 
       {/* ---------------------------------------------------------------- reports */}
       <Section title="Reports" hint="Complaints from members about people and listings.">

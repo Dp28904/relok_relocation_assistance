@@ -8,47 +8,101 @@ import { ProfilesRepository } from '@/lib/repositories/profiles.repository'
 import { FavoritesRepository } from '@/lib/repositories/favorites.repository'
 import { toPage } from '@/lib/repositories/base'
 import { toRoomListing, toRoommateCard } from '@/lib/mappers'
+import { knownArea, rankByArea } from '@/lib/geo'
 import type { Page, RoomListing, RoommateCard } from '@/types'
+
+/** How many recent city-wide rows are ranked when an area is chosen (the area's own rows are fetched separately). */
+const CITY_POOL = 90
+
+type Ranked = { areaTier?: 'here' | 'near' | 'elsewhere'; areaKm?: number }
 
 /**
  * Listing cards with photos, amenities, owner and the viewer's saved state.
- * Two queries run in parallel: one round trip of latency.
+ *
+ * With `area` (a neighbourhood of the city) the list is ordered that area first, then the
+ * neighbourhoods around it nearest first, then the rest of the city. To make sure the chosen area's
+ * own listings are never crowded out by newer ones elsewhere, they are fetched with their own query
+ * next to the city-wide one; the queries run in parallel, so it is still one round trip of latency.
  */
 export async function findListingCards(
   db: Db,
   viewerId: string,
-  filters: ListingFilters,
+  filters: ListingFilters & { area?: string | null },
   limit: number,
   offset = 0
-): Promise<Page<RoomListing>> {
-  const [rows, savedIds] = await Promise.all([
-    new PropertiesRepository(db).findActive(filters, limit, offset),
+): Promise<Page<RoomListing & Ranked>> {
+  const { area: wanted, ...listingFilters } = filters
+  const area = listingFilters.city ? knownArea(listingFilters.city, wanted) : null
+  const repo = new PropertiesRepository(db)
+
+  if (!area || offset > 0) {
+    const [rows, savedIds] = await Promise.all([repo.findActive(listingFilters, limit, offset), new FavoritesRepository(db).listPropertyIds(viewerId)])
+    const saved = new Set(savedIds)
+    const { items, hasMore } = toPage(rows, limit)
+    return { items: items.map((row) => ({ ...toRoomListing(row), isSaved: saved.has(row.id) })), hasMore }
+  }
+
+  const [inArea, cityWide, savedIds] = await Promise.all([
+    repo.findActive({ ...listingFilters, locality: area }, limit, 0),
+    repo.findActive(listingFilters, CITY_POOL, 0),
     new FavoritesRepository(db).listPropertyIds(viewerId),
   ])
   const saved = new Set(savedIds)
-  const { items, hasMore } = toPage(rows, limit)
+  const seen = new Set<string>()
+  const merged = [...inArea, ...cityWide].filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true)))
+
+  const ranked = rankByArea(
+    merged.map((row) => ({ row, card: { ...toRoomListing(row), isSaved: saved.has(row.id) } })),
+    { city: listingFilters.city!, name: area },
+    ({ row }) => `${row.locality ?? ''} ${row.address ?? ''}`
+  )
   return {
-    items: items.map((row) => ({ ...toRoomListing(row), isSaved: saved.has(row.id) })),
-    hasMore,
+    items: ranked.slice(0, limit).map(({ card, areaTier, areaKm }) => ({ ...card, areaTier, areaKm })),
+    hasMore: ranked.length > limit,
   }
 }
 
-/** Roommate cards for onboarded users, excluding the viewer, scored against the viewer's preferences. 2 parallel queries. */
+/**
+ * Roommate cards for onboarded users, excluding the viewer, scored against the viewer's preferences.
+ * With `area`: that area's people first, then nearby areas, then the rest; best match first inside
+ * each group. Without it, best match first across the whole city.
+ */
 export async function findRoommateCards(
   db: Db,
   viewerId: string,
-  filters: { city?: string; gender?: string },
+  filters: { city?: string; gender?: string; area?: string | null },
   limit: number,
   offset = 0
-): Promise<Page<RoommateCard>> {
+): Promise<Page<RoommateCard & Ranked>> {
   const repo = new ProfilesRepository(db)
-  const [rows, viewerPrefs] = await Promise.all([
-    repo.searchRoommates({ ...filters, excludeUserId: viewerId }, limit, offset),
+  const { area: wanted, ...rest } = filters
+  const area = rest.city ? knownArea(rest.city, wanted) : null
+  const byScore = (a: RoommateCard, b: RoommateCard) => (b.match?.score ?? -1) - (a.match?.score ?? -1)
+
+  if (!area || offset > 0) {
+    const [rows, viewerPrefs] = await Promise.all([repo.searchRoommates({ ...rest, excludeUserId: viewerId }, limit, offset), repo.findMatchPrefs(viewerId)])
+    const { items, hasMore } = toPage(rows, limit)
+    const cards = items.map((row) => toRoommateCard(row, viewerPrefs))
+    // Best matches first; profiles without a score keep their newest-first order.
+    cards.sort(byScore)
+    return { items: cards, hasMore }
+  }
+
+  const [inArea, cityWide, viewerPrefs] = await Promise.all([
+    repo.searchRoommates({ ...rest, locality: area, excludeUserId: viewerId }, limit, 0),
+    repo.searchRoommates({ ...rest, excludeUserId: viewerId }, CITY_POOL, 0),
     repo.findMatchPrefs(viewerId),
   ])
-  const { items, hasMore } = toPage(rows, limit)
-  const cards = items.map((row) => toRoommateCard(row, viewerPrefs))
-  // Best matches first; profiles without a score keep their newest-first order.
-  cards.sort((a, b) => (b.match?.score ?? -1) - (a.match?.score ?? -1))
-  return { items: cards, hasMore }
+  const seen = new Set<string>()
+  const merged = [...inArea, ...cityWide].filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true)))
+  const ranked = rankByArea(
+    merged.map((row) => ({ row, card: toRoommateCard(row, viewerPrefs) })),
+    { city: rest.city!, name: area },
+    ({ row }) => row.locality,
+    (a, b) => byScore(a.card, b.card)
+  )
+  return {
+    items: ranked.slice(0, limit).map(({ card, areaTier, areaKm }) => ({ ...card, areaTier, areaKm })),
+    hasMore: ranked.length > limit,
+  }
 }

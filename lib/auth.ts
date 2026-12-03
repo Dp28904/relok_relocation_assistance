@@ -3,6 +3,7 @@ import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import type { Db } from '@/lib/server/action'
 import { UnauthorizedError, ForbiddenError } from '@/lib/errors'
+import { staffMfaRequired } from '@/lib/staff-mfa'
 
 export interface AuthUser {
   id: string
@@ -11,6 +12,8 @@ export interface AuthUser {
   role?: 'tenant' | 'owner' | 'admin'
   /** false = suspended. Undefined if the hook is off. */
   active?: boolean
+  /** true = moderator (handles reports, listings and appeals; no analytics, exports or staff management). */
+  moderator?: boolean
   /** Authentication methods in this session, newest first (e.g. password, oauth, recovery). */
   amr: { method: string; timestamp: number }[]
   /** 'aal2' when the session passed multi-factor authentication. */
@@ -43,6 +46,7 @@ export async function getAuthUser(db?: Db): Promise<AuthUser | null> {
     email: c.email as string | undefined,
     role: c.user_role,
     active: typeof c.user_active === 'boolean' ? c.user_active : undefined,
+    moderator: typeof c.user_mod === 'boolean' ? c.user_mod : undefined,
     amr,
     aal: c.aal,
   }
@@ -50,14 +54,15 @@ export async function getAuthUser(db?: Db): Promise<AuthUser | null> {
   // Without the Custom Access Token hook the token has no role/status.
   // Read them from the database (one small query) so admin-only and
   // suspension checks never silently pass.
-  if (user.role === undefined || user.active === undefined) {
+  if (user.role === undefined || user.active === undefined || user.moderator === undefined) {
     const { data: row } = await supabase
       .from('users')
-      .select('role, is_active')
+      .select('role, is_active, is_moderator')
       .eq('id', user.id)
       .maybeSingle()
     user.role = row?.role ?? 'tenant'
     user.active = row?.is_active ?? true
+    user.moderator = row?.is_moderator ?? false
   }
 
   return user
@@ -66,6 +71,20 @@ export async function getAuthUser(db?: Db): Promise<AuthUser | null> {
 /** Role is always filled in by getAuthUser (from the token or the database). */
 export async function isAdmin(_db: Db, user: AuthUser): Promise<boolean> {
   return user.role === 'admin'
+}
+
+/** Admins and moderators: the people who work the moderation queue. */
+export function isStaff(user: AuthUser): boolean {
+  return user.role === 'admin' || user.moderator === true
+}
+
+/**
+ * True when this session still has to pass two-step verification before staff pages and actions open.
+ * The database enforces the same rule on its own (is_admin() / is_staff() need an aal2 session), so
+ * switching this off in the app alone never opens anything up.
+ */
+export function staffNeedsMfa(user: AuthUser): boolean {
+  return staffMfaRequired() && user.aal !== 'aal2'
 }
 
 /** For server components and route handlers. Server actions use defineAction instead. */

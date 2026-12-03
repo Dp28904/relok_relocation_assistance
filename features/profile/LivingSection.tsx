@@ -46,7 +46,7 @@ export function LivingSection({
   };
 
   return (
-    <section className="space-y-4 rounded-xl border border-line bg-white p-5">
+    <section id="living" className="space-y-4 rounded-xl border border-line bg-white p-5">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
         <KeyRound className="size-4 text-muted" aria-hidden /> How you use Relok
       </h2>

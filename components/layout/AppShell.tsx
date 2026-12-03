@@ -10,6 +10,9 @@ export interface ShellViewer {
   city: string;
   role: 'tenant' | 'owner' | 'admin';
   isAdmin: boolean;
+  /** Admin or moderator: sees the Admin entry. */
+  isStaff: boolean;
+  isModerator: boolean;
 }
 
 export function AppShell({ viewer, children }: { viewer: ShellViewer; children: React.ReactNode }) {

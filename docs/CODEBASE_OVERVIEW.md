@@ -40,19 +40,20 @@ app/
   layout.tsx, page.tsx        Root layout, landing page
   (auth)/                     login, signup, welcome, forgot/reset password
   (app)/                      Signed-in app inside AppShell
-    home/ matches/ chats/ post/ places/ profile/ services/ admin/
+    home/ matches/ chats/ post/ places/ profile/ services/ admin/ admin/mfa/
     rooms/[id]/ rooms/[id]/edit/ roommates/[id]/
-  (legal)/                    terms, privacy, contact, safety
+  (legal)/                    terms, privacy, contact, safety, help (FAQ + feedback), appeal (suspended members)
   onboarding/                 First-run setup (two steps)
   offline/                    Shown by the service worker when offline
   auth/callback, auth/signout Route handlers
   api/health                  Liveness and DB check
   api/webhooks/message        Database → email, secret-protected
+  api/cron/listing-freshness  Daily: pause stale listings, send reminders (Vercel Cron, secret-protected)
   robots.ts, sitemap.ts, opengraph-image.tsx
 proxy.ts                      Runs before every request: session refresh, default-deny guard
 instrumentation.ts            Startup: env validation, Sentry
 actions/                      Server Actions, the backend API (see API_REFERENCE.md)
-features/<name>/              UI + hooks for one feature
+features/<name>/              UI + hooks for one feature (admin, chats, marketplace, matches, onboarding, places, post, profile, reporting, support)
 components/                   Shared UI (ui, layout, common, auth, legal, public, pwa)
 lib/
   server/action.ts            defineAction: the guard every endpoint goes through
@@ -64,7 +65,7 @@ lib/
   supabase/                   browser, server, admin (service role), proxy helper
   security/                   rate limiting, client IP
   cities.ts, listing-options.ts, slug.ts, format.ts, email.ts, env.ts, legal.ts
-supabase/migrations/          001 → 023, run in order
+supabase/migrations/          001 → 025, run in order
 supabase/tests/               Database behaviour and security tests
 tests/                        Unit tests
 scripts/                      seed-demo.sh, gen-db-types.sh, smoke.mjs
@@ -95,7 +96,7 @@ Every action returns `{ success: true, data }` or `{ success: false, error, code
 
 1. `proxy.ts` (→ `lib/supabase/middleware.ts`) refreshes the session and redirects signed-out visitors to `/login?next=…`. Public paths are an explicit allow-list; everything else is denied. Signed-in people are kept off `/` and the sign-in pages.
 2. Suspended accounts are signed out on every request (the access-token hook puts `user_active` in the token) and cannot sign in again.
-3. `/admin` and every admin action check the role again on the server.
+3. `/admin` and every staff action check the role again on the server. Admins and moderators must also pass two-step verification (`/admin/mfa`); the database refuses the admin SQL functions to a password-only session as well.
 4. Row Level Security and column-level grants protect the data even if the app code is bypassed.
 
 Details: [SECURITY.md](SECURITY.md).
@@ -105,20 +106,25 @@ Details: [SECURITY.md](SECURITY.md).
 1. Landing → **Sign up** (email, Google or Facebook; 18+ and Terms consent) → verify email.
 2. **Onboarding**: name, city, optional details; then optional living habits and budget. Only answers given are saved.
 3. **Explore** rooms and people, **Matches**, **Post a room**, **Messages**, **Profile**.
-4. Signed-out visitors see only the landing page, the sign-in and sign-up pages, and the legal pages. Everything else, including every listing and profile, needs a sign-in. A signed-in person who opens `/` or a sign-in page is sent to their home (`/admin` for admins, `/home` otherwise).
+4. **Owners** (account type "I own a place") have no use for searching, so their menu is My places, Messages, Profile and Services; they sign in to My places, and `/home` and `/matches` send them there (`lib/home.ts`). An owner who also wants to browse switches to Tenant in Profile.
+5. Signed-out visitors see only the landing page, the sign-in and sign-up pages, the legal pages, Help and the appeal form. Everything else, including every listing and profile, needs a sign-in. A signed-in person who opens `/` or a sign-in page is sent to their home (`/admin` for admins, `/places` for owners, `/home` otherwise).
 
 ## 7. Data per feature
 
 | Feature | Source |
 |---|---|
-| Explore | `getMarketplaceData`: listings, roommates and saved ids in one call |
+| Explore | `getMarketplaceData`: listings, roommates and saved ids in one call. Opens on the member's own area first, then nearby areas, then the rest of the city (`lib/geo.ts`, neighbourhood centres in `lib/cities.ts`) |
 | Matches | `searchRoommates` + `lib/matching/score.ts` (rule-based; `null` means "No score") |
 | Post / edit | `createProperty`, `addPropertyImages`, `updateProperty`, `deletePropertyImage`, `reorderPropertyImages`; photos are resized in the browser and uploaded straight to Storage |
 | Chats | Browser Supabase client + realtime on `messages` (`features/chats/hooks/useChat.ts`) |
 | Profile | `getProfileOverview` (profile, listings, saved rooms, blocked people and email setting in one request), `saveProfileBundle` |
 | Onboarding | `saveProfileBundle` |
 | Account | `exportMyData`, `deleteMyAccount`, notification settings (`actions/account.actions.ts`) |
-| Admin | `listReports`, `updateReportStatus`, user and listing moderation |
+| Admin and moderation | `getAdminDashboard` (admins), `listReports`, `updateReportStatus`, `listUsers`, `listListings`, suspend / hide / bulk hide, `setModerator`, `exportCsv`, appeals and feedback (`actions/moderation.actions.ts`, `actions/staff.actions.ts`) |
+| Paid listings | `actions/billing.actions.ts`, `lib/billing.ts` (UPI link, UTR, bank-statement reader), `features/billing/PaymentPanel.tsx` (owner), `features/admin/components/PaymentsPanel.tsx` (admin). Rules are triggers in migration 025; billing is off until `private.app_settings 'billing'` is `on` |
+| Listing freshness | `setListingLifecycle` (renew, mark rented); daily job `GET /api/cron/listing-freshness` → SQL `run_listing_freshness` |
+| Help, feedback, appeals | `/help` (FAQ in `features/support/faq.ts`), `sendFeedback`, `submitAppeal` (`actions/support.actions.ts`) |
+| Drafts | `features/post/lib/draft.ts`: the post-a-room form is saved in the browser per member (text only, no photos) |
 
 ## 8. Database
 
@@ -139,6 +145,8 @@ Migrations run in order. Highlights:
 | 021 | Listing photos and avatars can be listed only by signed-in members |
 | 022 | Admin analytics: `admin_dashboard()`, `admin_list_users()`, `admin_list_listings()` and the append-only `admin_audit` log |
 | 023 | Account type switch, the residents register (`property_residents`), consent-based "who lives here", "I live here" requests and `owner_overview()` |
+| 024 | Listing freshness (30-day confirmation, rented), moderators, two-step verification enforced in the database, appeals, feedback, report-outcome tracking, and fixes for report closing, suspended chat and deleted-listing residencies |
+| 025 | Paid listings: first listing free for 30 days then ₹49 per 30 days for owners, paid by UPI and approved by an admin; rules enforced by triggers; `listing_payments`; bank-statement matching; revenue on the admin dashboard |
 
 Listings are soft-deleted (`status = 'deleted'`). After any migration, regenerate types: `DATABASE_URL=… npm run db:types`.
 

@@ -1,6 +1,7 @@
 import { SESSION_COOKIE_OPTIONS } from './cookie-options'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { homeFor } from '@/lib/home'
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -47,7 +48,8 @@ export async function updateSession(request: NextRequest) {
     PUBLIC_PATHS.has(path) ||
     path.startsWith('/auth/') ||
     path.startsWith('/api/health') ||
-    path.startsWith('/api/webhooks/') // authenticated by a shared secret, not a session
+    path.startsWith('/api/webhooks/') || // authenticated by a shared secret, not a session
+    path.startsWith('/api/cron/') // the same, for scheduled jobs
 
   // Redirects must carry the cookies getClaims() may have just refreshed;
   // a bare NextResponse.redirect() drops them and signs the user out.
@@ -81,7 +83,8 @@ export async function updateSession(request: NextRequest) {
 
   // Fast path for /admin when the role is in the token. The page and every
   // admin action still check again on the server.
-  if (path.startsWith('/admin') && claims?.user_role && claims.user_role !== 'admin') {
+  // Admins and moderators only. (A token from before the moderator flag existed has no user_mod; the page decides then.)
+  if (path.startsWith('/admin') && claims?.user_role && claims.user_role !== 'admin' && claims.user_mod === false) {
     return redirectTo('/home')
   }
 
@@ -94,12 +97,12 @@ export async function updateSession(request: NextRequest) {
       const { data: account } = await supabase.from('users').select('role').eq('id', user.id).maybeSingle()
       role = account?.role
     }
-    return redirectTo(role === 'admin' ? '/admin' : '/home')
+    return redirectTo(homeFor(role))
   }
 
   return supabaseResponse
 }
 
-const PUBLIC_PATHS = new Set(['/', '/login', '/signup', '/welcome', '/forgot-password', '/reset-password', '/offline', '/terms', '/privacy', '/contact', '/safety'])
+const PUBLIC_PATHS = new Set(['/', '/login', '/signup', '/welcome', '/forgot-password', '/reset-password', '/offline', '/terms', '/privacy', '/contact', '/safety', '/help', '/appeal'])
 /** Pages for signed-out visitors only. (/reset-password is not here: the reset link signs the person in first.) */
 const SIGNED_OUT_ONLY_PATHS = new Set(['/login', '/signup', '/welcome', '/forgot-password'])

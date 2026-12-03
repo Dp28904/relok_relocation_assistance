@@ -62,6 +62,9 @@ export interface RoommateCard {
   userId?: string;
   /** Compatibility with the viewer (lib/matching/score.ts); null = not enough preferences shared. */
   match?: { score: number | null; reasons: string[] };
+  /** Only when the member chose an area: where this person is relative to it. */
+  areaTier?: 'here' | 'near' | 'elsewhere';
+  areaKm?: number;
   /** Preferences shown on cards and the detail page. */
   budgetMin?: number | null;
   budgetMax?: number | null;
@@ -90,6 +93,10 @@ export interface RoomListing {
   kindName?: string;
   /** Up to three highlights, e.g. "Attached bathroom", "Meals included". */
   tags?: string[];
+  /** Only when the member chose an area: where this place sits relative to it. */
+  areaTier?: 'here' | 'near' | 'elsewhere';
+  /** Straight-line km from the chosen area, when known. */
+  areaKm?: number;
 }
 
 export type ErrorCode =

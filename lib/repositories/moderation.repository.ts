@@ -76,14 +76,26 @@ export class ModerationRepository extends BaseRepository {
   async recordAdminAction(
     adminId: string,
     action: AuditAction,
-    targetType: 'user' | 'listing' | 'report',
+    targetType: 'user' | 'listing' | 'report' | 'appeal' | 'payment',
     targetId: string,
     note?: string | null
   ) {
+    return this.recordAdminActions(adminId, action, targetType, [targetId], note)
+  }
+
+  /** One audit line per target, written in a single insert (bulk hide, for example). */
+  async recordAdminActions(
+    adminId: string,
+    action: AuditAction,
+    targetType: 'user' | 'listing' | 'report' | 'appeal' | 'payment',
+    targetIds: string[],
+    note?: string | null
+  ) {
+    if (targetIds.length === 0) return
     const { error } = await this.db
       .from('admin_audit')
-      .insert({ admin_id: adminId, action, target_type: targetType, target_id: targetId, note: note ?? null })
-    if (error) console.error('[admin-audit] could not record', action, targetId, error.message)
+      .insert(targetIds.map((id) => ({ admin_id: adminId, action, target_type: targetType, target_id: id, note: note ?? null })))
+    if (error) console.error('[admin-audit] could not record', action, targetIds.length, error.message)
   }
 
   /** People this member blocked, newest first, with names. 2 small queries (the second only if there are any). */

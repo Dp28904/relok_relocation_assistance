@@ -7,7 +7,9 @@ import { toPage } from '@/lib/repositories/base'
 import { NotFoundError, ValidationError } from '@/lib/errors'
 import { AdminRepository } from '@/lib/repositories/admin.repository'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { invalidateViewer } from '@/lib/viewer'
+import { applySuspension, staffDb } from '@/lib/server/staff'
+import { emailMemberAfter } from '@/lib/server/notify'
+import { reportOutcomeEmail } from '@/lib/email'
 import { Id, OptionalText, Paging } from '@/lib/validators/common'
 import { ReportReasonSchema, ReportStatusSchema } from '@/lib/validators/schemas'
 
@@ -65,7 +67,8 @@ export const unblockUser = defineAction(
 )
 
 // ---------------------------------------------------------------------------
-// Admin (every action below requires access: 'admin')
+// Staff (admins and moderators; access: 'staff', or 'admin' where noted). Two-step verification
+// is enforced by defineAction where it is required.
 // ---------------------------------------------------------------------------
 
 /**
@@ -82,28 +85,54 @@ export const getAdminDashboard = defineAction(
 export const listReports = defineAction(
   {
     name: 'listReports',
-    access: 'admin',
+    access: 'staff',
     input: Paging.extend({
       status: z.enum(['pending', 'open', 'in_review', 'resolved', 'rejected']).optional(),
       targetType: z.enum(['listing', 'user']).optional(),
       reason: ReportReasonSchema.optional(),
     }).prefault({}),
   },
-  async ({ status, targetType, reason, limit, offset }, { db }) =>
-    toPage(await new AdminRepository(db).reports({ status, targetType, reason }, limit, offset), limit)
+  async ({ status, targetType, reason, limit, offset }, { db, user }) =>
+    toPage(await new AdminRepository(staffDb(db, user)).reports({ status, targetType, reason }, limit, offset), limit)
 )
 
-/** Close or reopen a report; records which admin handled it. */
+/**
+ * Close or reopen a report; records who handled it. When a report is closed for the first time the
+ * person who filed it gets an email with the outcome ("we acted" or "nothing to act on"). The
+ * internal note is never included, and the reported person is never named.
+ */
 export const updateReportStatus = defineAction(
   {
     name: 'updateReportStatus',
-    access: 'admin',
+    access: 'staff',
     input: z.object({ id: Id, status: ReportStatusSchema, notes: OptionalText(1000) }),
   },
   async ({ id, status, notes }, { db, user }) => {
-    const repo = new ModerationRepository(db)
+    const client = staffDb(db, user)
+    const repo = new ModerationRepository(client)
     const updated = await repo.updateReportStatus(id, status, user.id, notes)
-    await repo.recordAdminAction(user.id, 'report_status', 'report', id, `${status}${notes ? `: ${notes}` : ''}`)
+    await new ModerationRepository(db).recordAdminAction(user.id, 'report_status', 'report', id, `${status}${notes ? `: ${notes}` : ''}`)
+
+    if (status === 'resolved' || status === 'rejected') {
+      const admin = createAdminClient()
+      // Atomic claim: only the first closing stamps the row, so a reopen-and-close never emails twice.
+      const { data: claimed } = await admin
+        .from('reports')
+        .update({ reporter_notified_at: new Date().toISOString() })
+        .eq('id', id)
+        .is('reporter_notified_at', null)
+        .select('reporter_id, target_type')
+        .maybeSingle()
+      if (claimed) {
+        emailMemberAfter(claimed.reporter_id, (to) =>
+          reportOutcomeEmail({
+            to,
+            about: claimed.target_type === 'listing' ? 'listing' : 'person',
+            outcome: status === 'resolved' ? 'resolved' : 'dismissed',
+          })
+        )
+      }
+    }
     return updated
   }
 )
@@ -115,9 +144,9 @@ export const updateReportStatus = defineAction(
 export const listUsers = defineAction(
   {
     name: 'listUsers',
-    access: 'admin',
+    access: 'staff',
     input: Paging.extend({
-      kind: z.enum(['all', 'tenant', 'owner', 'admin']).default('all'),
+      kind: z.enum(['all', 'tenant', 'owner', 'admin', 'moderator']).default('all'),
       status: z.enum(['all', 'active', 'suspended']).default('all'),
       search: z.string().trim().max(100).optional(),
     }).prefault({}),
@@ -126,13 +155,13 @@ export const listUsers = defineAction(
     toPage(await new AdminRepository(db).members(kind, status, search, limit, offset), limit)
 )
 
-/** Listings by state: live, paused, deleted ("previous") or hidden by a moderator. */
+/** Listings by state: live, paused, rented, expired (not confirmed in 30 days), deleted ("previous") or hidden by a moderator. */
 export const listListings = defineAction(
   {
     name: 'listListings',
-    access: 'admin',
+    access: 'staff',
     input: Paging.extend({
-      status: z.enum(['all', 'live', 'paused', 'deleted', 'hidden']).default('all'),
+      status: z.enum(['all', 'live', 'paused', 'rented', 'expired', 'deleted', 'hidden']).default('all'),
       search: z.string().trim().max(100).optional(),
     }).prefault({}),
   },
@@ -143,31 +172,25 @@ export const listListings = defineAction(
 /**
  * Suspend or restore an account.
  * Suspending: users.is_active = false (hides their profile and listings, refuses
- * every action) AND a Supabase Auth ban, so they can't sign in again and their
- * refresh tokens stop working. Admins can't be suspended, and you can't suspend yourself.
+ * every action and chat message) AND a Supabase Auth ban, so they can't sign in again
+ * and their refresh tokens stop working.
+ * Nobody can suspend an admin or themselves; moderators can't suspend other moderators.
  */
 export const setUserSuspended = defineAction(
   {
     name: 'setUserSuspended',
-    access: 'admin',
+    access: 'staff',
     input: z.object({ userId: Id, suspended: z.boolean(), note: OptionalText(300) }),
   },
   async ({ userId, suspended, note }, { db, user }) => {
     if (userId === user.id) throw new ValidationError("You can't suspend your own account.")
 
-    const { data: target } = await db.from('users').select('role').eq('id', userId).maybeSingle()
+    const { data: target } = await createAdminClient().from('users').select('role, is_moderator').eq('id', userId).maybeSingle()
     if (!target) throw new NotFoundError('User not found.')
     if (target.role === 'admin') throw new ValidationError('Admin accounts cannot be suspended here.')
+    if (target.is_moderator && user.role !== 'admin') throw new ValidationError('Only an admin can suspend a moderator.')
 
-    const admin = createAdminClient()
-    const { error: dbError } = await admin.from('users').update({ is_active: !suspended }).eq('id', userId)
-    if (dbError) throw dbError
-
-    const { error: authError } = await admin.auth.admin.updateUserById(userId, {
-      ban_duration: suspended ? '876000h' : 'none', // ~100 years, or lift the ban
-    })
-    if (authError) throw authError
-    invalidateViewer(userId) // the shell of that member's open tabs must notice
+    await applySuspension(userId, suspended)
     await new ModerationRepository(db).recordAdminAction(user.id, suspended ? 'suspend_user' : 'restore_user', 'user', userId, note)
 
     return { userId, suspended }
@@ -181,7 +204,7 @@ export const setUserSuspended = defineAction(
 export const setListingHidden = defineAction(
   {
     name: 'setListingHidden',
-    access: 'admin',
+    access: 'staff',
     input: z.object({ listingId: Id, hidden: z.boolean(), note: OptionalText(300) }),
   },
   async ({ listingId, hidden, note }, { db, user }) => {

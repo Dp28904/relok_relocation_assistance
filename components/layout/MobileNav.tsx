@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { tabsFor, isActivePath, type Role } from './navConfig';
 import { Logo } from './Logo';
+import { homeFor } from '@/lib/home';
 import { UserMenu } from './UserMenu';
 import type { ShellViewer } from './AppShell';
 
@@ -11,7 +12,7 @@ import type { ShellViewer } from './AppShell';
 export function MobileTopBar({ viewer }: { viewer: ShellViewer }) {
   return (
     <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-line bg-white/95 px-4 backdrop-blur lg:hidden">
-      <Logo />
+      <Logo href={homeFor(viewer.role)} />
       <UserMenu viewer={viewer} compact />
     </header>
   );
@@ -25,7 +26,8 @@ export function MobileTabBar({ role }: { role: Role }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
+      style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+      className="fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       {items.map((item) => {
         const active = isActivePath(pathname, item.href);

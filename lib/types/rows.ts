@@ -26,6 +26,12 @@ export type ListingCardRow = Pick<
 > & {
   details: ListingDetails | null
   status?: Property['status']
+  /** Owner views only (findByOwner): where the listing is in its 30-day freshness cycle. */
+  filled_at?: string | null
+  auto_paused_at?: string | null
+  last_confirmed_at?: string | null
+  renew_reminded_at?: string | null
+  needs_payment?: boolean
   property_images: { url: string; display_order: number }[] | null
   property_amenities: { amenities: Embedded<{ name: string }> }[] | null
   owner: Embedded<OwnerSummary>

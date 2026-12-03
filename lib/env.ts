@@ -17,6 +17,8 @@ const base = z.object({
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
   WEBHOOK_SECRET: z.string().optional(),
+  CRON_SECRET: z.string().optional(),
+  REQUIRE_STAFF_MFA: z.enum(['on', 'off']).optional(),
 })
 
 const production = base.extend({
@@ -43,6 +45,8 @@ export function checkEnv(env: NodeJS.ProcessEnv = process.env, isProduction = en
     if (!env.SENTRY_DSN) warnings.push('SENTRY_DSN is not set: errors will not be reported.')
     if (!env.RESEND_API_KEY) warnings.push('RESEND_API_KEY is not set: users will not get email notifications.')
     if (!env.WEBHOOK_SECRET) warnings.push('WEBHOOK_SECRET is not set: message notifications are disabled.')
+    if (!env.CRON_SECRET || env.CRON_SECRET.length < 16) warnings.push('CRON_SECRET is missing or short: the daily job that pauses stale listings and sends reminders will not run.')
+    if (env.REQUIRE_STAFF_MFA === 'off') warnings.push('REQUIRE_STAFF_MFA=off: admins and moderators can use the admin area with a password alone.')
     if (!env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) warnings.push('CAPTCHA is off (NEXT_PUBLIC_TURNSTILE_SITE_KEY is empty).')
   }
   return { ok: errors.length === 0, errors, warnings }

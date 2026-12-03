@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { SafePath } from '@/lib/validators/common'
+import { homeFor } from '@/lib/home'
 
 /**
  * Landing point for OAuth sign-in, email confirmation and password-reset links.
@@ -56,6 +57,6 @@ export async function GET(request: Request) {
 
   const profile = Array.isArray(account?.profiles) ? account.profiles[0] : account?.profiles
   const destination =
-    account?.role === 'admin' ? '/admin' : profile?.onboarded_at || account?.role !== 'tenant' ? '/home' : '/onboarding'
+    account?.role === 'tenant' && !profile?.onboarded_at ? '/onboarding' : homeFor(account?.role)
   return NextResponse.redirect(`${base}${destination}`)
 }

@@ -13,13 +13,16 @@ import { Modal } from '@/components/ui/Modal';
 /** Email preference, data download (right of access) and account deletion (right of erasure). */
 export function AccountSection({
   emailMessages,
+  emailUpdates,
   blocked: initialBlocked,
 }: {
   emailMessages: boolean;
+  emailUpdates: boolean;
   blocked: { userId: string; name: string }[];
 }) {
   const router = useRouter();
   const [emailOn, setEmailOn] = useState<boolean>(emailMessages);
+  const [updatesOn, setUpdatesOn] = useState<boolean>(emailUpdates);
   const [blocked, setBlocked] = useState(initialBlocked);
   const unblock = useAction(unblockUser);
   const [saving, setSaving] = useState(false);
@@ -34,6 +37,15 @@ export function AccountSection({
     setSaving(true);
     const res = await setNotificationSettings({ emailMessages: next });
     if (!res.success) setEmailOn(!next);
+    setSaving(false);
+  };
+
+  const toggleUpdates = async () => {
+    const next = !updatesOn;
+    setUpdatesOn(next);
+    setSaving(true);
+    const res = await setNotificationSettings({ emailUpdates: next });
+    if (!res.success) setUpdatesOn(!next);
     setSaving(false);
   };
 
@@ -74,6 +86,20 @@ export function AccountSection({
         <span>
           <span className="font-medium text-ink">Email me about new messages</span>
           <span className="block text-xs text-muted">At most one email per conversation every 15 minutes.</span>
+        </span>
+      </label>
+
+      <label className="flex cursor-pointer items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          checked={updatesOn}
+          disabled={saving}
+          onChange={toggleUpdates}
+          className="mt-0.5 size-4 accent-[var(--color-brand)]"
+        />
+        <span>
+          <span className="font-medium text-ink">Email me about my listings, requests and reports</span>
+          <span className="block text-xs text-muted">A reminder before a listing is paused, requests to confirm where someone lives, and the outcome of reports you file.</span>
         </span>
       </label>
 

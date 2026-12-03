@@ -47,7 +47,7 @@ export function EmailLoginForm() {
       // Return to the page the visitor came from, if it is a safe same-site path.
       const next = new URLSearchParams(window.location.search).get('next');
       const back = next && SafePath.safeParse(next).success ? next : null;
-      router.replace(res.data.isAdmin ? '/admin' : res.data.needsOnboarding ? '/onboarding' : back ?? '/home');
+      router.replace(res.data.isAdmin ? '/admin' : res.data.needsOnboarding ? '/onboarding' : back ?? res.data.home);
       router.refresh();
     } catch {
       setError('Could not reach the server. Check your connection and try again.');
@@ -57,7 +57,17 @@ export function EmailLoginForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-      {error && <FormAlert>{error}</FormAlert>}
+      {error && (
+        <FormAlert>
+          {error}
+          {/suspended/i.test(error) && (
+            <>
+              {' '}
+              <Link href="/appeal" className="font-medium underline">Ask us to review it</Link>.
+            </>
+          )}
+        </FormAlert>
+      )}
 
       <Input
         label="Email"

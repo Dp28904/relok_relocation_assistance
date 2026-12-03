@@ -229,8 +229,8 @@ RESET ROLE;
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :A, false);
 SELECT pg_temp.expect_error('admin analytics: a normal member is refused the dashboard', 'SELECT public.admin_dashboard()', 'Admin access required');
-SELECT pg_temp.expect_error('admin analytics: a normal member is refused the member list', 'SELECT * FROM public.admin_list_users()', 'Admin access required');
-SELECT pg_temp.expect_error('admin analytics: a normal member is refused the listing list', 'SELECT * FROM public.admin_list_listings()', 'Admin access required');
+SELECT pg_temp.expect_error('admin analytics: a normal member is refused the member list', 'SELECT * FROM public.admin_list_users()', 'Staff access required');
+SELECT pg_temp.expect_error('admin analytics: a normal member is refused the listing list', 'SELECT * FROM public.admin_list_listings()', 'Staff access required');
 SELECT pg_temp.expect_error('admin audit: a member cannot write the log',
   format('INSERT INTO admin_audit (admin_id, action, target_type, target_id) VALUES (%L, %L, %L, %L)', :A, 'suspend_user', 'user', :B), 'row-level security');
 

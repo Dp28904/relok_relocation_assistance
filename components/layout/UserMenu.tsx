@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronUp, ConciergeBell, LogOut, ShieldCheck, LifeBuoy, UserRound } from 'lucide-react';
+import { ChevronUp, ConciergeBell, LogOut, MessageCircleQuestion, ShieldCheck, LifeBuoy, UserRound } from 'lucide-react';
 import { signOut } from '@/actions/auth.actions';
 import { Avatar } from '@/components/ui/Avatar';
 import type { ShellViewer } from './AppShell';
@@ -72,7 +72,7 @@ export function UserMenu({ viewer, compact = false }: { viewer: ShellViewer; com
           <div className="px-3 py-2">
             <p className="truncate text-sm font-medium text-ink">{viewer.name}</p>
             <p className="truncate text-xs text-muted">
-              {viewer.isAdmin ? 'Administrator' : viewer.role === 'owner' ? 'Room owner' : 'Member'} · {viewer.city}
+              {viewer.isAdmin ? 'Administrator' : viewer.isModerator ? 'Moderator' : viewer.role === 'owner' ? 'Room owner' : 'Member'} · {viewer.city}
             </p>
           </div>
           <div className="my-1 h-px bg-line" />
@@ -85,9 +85,12 @@ export function UserMenu({ viewer, compact = false }: { viewer: ShellViewer; com
           <Link href="/safety" role="menuitem" className={item} onClick={() => setOpen(false)}>
             <LifeBuoy className="size-4" aria-hidden /> Safety centre
           </Link>
-          {viewer.isAdmin && (
+          <Link href="/help#feedback" role="menuitem" className={item} onClick={() => setOpen(false)}>
+            <MessageCircleQuestion className="size-4" aria-hidden /> Help and feedback
+          </Link>
+          {viewer.isStaff && (
             <Link href="/admin" role="menuitem" className={item} onClick={() => setOpen(false)}>
-              <ShieldCheck className="size-4" aria-hidden /> Admin dashboard
+              <ShieldCheck className="size-4" aria-hidden /> {viewer.isAdmin ? 'Admin dashboard' : 'Moderation'}
             </Link>
           )}
           <div className="my-1 h-px bg-line" />

@@ -23,14 +23,15 @@ export const exportMyData = defineAction(
   async (_input, { db, user }) => {
     const admin = createAdminClient() // own phone number is hidden from the API, but it is the user's own data
 
-    const [account, profile, listings, favorites, blocks, reports, settings, participations] = await Promise.all([
+    const [account, profile, listings, favorites, blocks, reports, settings, feedback, participations] = await Promise.all([
       db.from('users').select('email, role, created_at').eq('id', user.id).maybeSingle(),
       admin.from('profiles').select('*, user_preferences(*), house_rules(*)').eq('user_id', user.id).maybeSingle(),
       db.from('properties').select('*, property_images(url, category, display_order), property_amenities(amenities(name))').eq('owner_id', user.id),
       db.from('favorites').select('property_id, created_at').eq('user_id', user.id),
       db.from('blocks').select('blocked_id, created_at').eq('blocker_id', user.id),
       db.from('reports').select('target_type, target_id, reason, description, status, created_at').eq('reporter_id', user.id),
-      db.from('notification_settings').select('email_messages').eq('user_id', user.id).maybeSingle(),
+      db.from('notification_settings').select('email_messages, email_updates').eq('user_id', user.id).maybeSingle(),
+      admin.from('feedback').select('category, message, page, created_at').eq('user_id', user.id), // staff-only table, but it is the member's own words
       db.from('conversation_participants').select('conversation_id').eq('user_id', user.id),
     ])
 
@@ -54,6 +55,7 @@ export const exportMyData = defineAction(
       savedListings: favorites.data ?? [],
       blockedMembers: blocks.data ?? [],
       reportsYouFiled: reports.data ?? [],
+      feedbackYouSent: feedback.data ?? [],
       messages: messages.data ?? [],
     }
   }
@@ -91,6 +93,9 @@ export const deleteMyAccount = defineAction(
 
     const admin = createAdminClient()
 
+    // Feedback is kept after an account goes (the user link is just cleared), so remove what they wrote too.
+    await admin.from('feedback').delete().eq('user_id', user.id)
+
     const { data: owned } = await admin.from('properties').select('id').eq('owner_id', user.id)
     await Promise.all([
       removeFolder(admin, 'avatars', user.id),
@@ -106,13 +111,24 @@ export const deleteMyAccount = defineAction(
 )
 
 export const setNotificationSettings = defineAction(
-  { name: 'setNotificationSettings', input: z.object({ emailMessages: z.boolean() }) },
-  async ({ emailMessages }, { db, user }) => {
-    const { error } = await db
-      .from('notification_settings')
-      .upsert({ user_id: user.id, email_messages: emailMessages, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+  {
+    name: 'setNotificationSettings',
+    input: z
+      .object({ emailMessages: z.boolean().optional(), emailUpdates: z.boolean().optional() })
+      .refine((v) => v.emailMessages !== undefined || v.emailUpdates !== undefined, 'Nothing to change'),
+  },
+  async ({ emailMessages, emailUpdates }, { db, user }) => {
+    const { error } = await db.from('notification_settings').upsert(
+      {
+        user_id: user.id,
+        ...(emailMessages !== undefined && { email_messages: emailMessages }),
+        ...(emailUpdates !== undefined && { email_updates: emailUpdates }),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id' }
+    )
     if (error) throw error
-    return { emailMessages }
+    return { emailMessages, emailUpdates }
   }
 )
 

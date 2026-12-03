@@ -325,7 +325,7 @@ export function ProfileView() {
 
           <PasswordCard />
           <LivingSection accountType={overview.data?.accountType ?? 'tenant'} residences={overview.data?.residences ?? []} />
-          <AccountSection emailMessages={overview.data?.emailMessages ?? true} blocked={overview.data?.blocked ?? []} />
+          <AccountSection emailMessages={overview.data?.emailMessages ?? true} emailUpdates={overview.data?.emailUpdates ?? true} blocked={overview.data?.blocked ?? []} />
         </aside>
       </div>
 
@@ -342,7 +342,7 @@ export function ProfileView() {
             {listings.map((l) => (
               <div key={l.id} className="space-y-3">
                 <ListingCard room={l} />
-                <ListingManageBar id={l.id} status={l.status} title={l.title} onChanged={overview.reload} />
+                <ListingManageBar id={l.id} status={l.status} title={l.title} filledAt={l.filledAt} autoPausedAt={l.autoPausedAt} lastConfirmedAt={l.lastConfirmedAt} needsPayment={l.needsPayment} onChanged={overview.reload} />
               </div>
             ))}
           </div>

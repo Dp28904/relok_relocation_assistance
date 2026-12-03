@@ -18,3 +18,9 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authen
 
 -- Supabase ships this publication; migration 020 adds public.messages to it.
 CREATE PUBLICATION supabase_realtime;
+
+-- auth.jwt(): the claims of the current request. Tests set request.jwt.claim.aal to simulate a TOTP-verified session.
+CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $f$
+  SELECT jsonb_build_object('aal', nullif(current_setting('request.jwt.claim.aal', true), ''))
+$f$;
+GRANT EXECUTE ON FUNCTION auth.jwt() TO anon, authenticated;

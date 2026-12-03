@@ -71,13 +71,13 @@ type ActionResult<T> =
 |---|---|---|---|---|
 | `getProfileOverview` | user | none | 1 request, 5 queries in parallel | **Everything the Profile screen shows:** profile, preferences, house rules, the member's own listings, saved rooms, email setting and blocked people. Replaces `getProfile`, `getMyProperties`, `getSavedListings` and `getNotificationSettings`: Next.js runs one browser's server-action calls one after another, so those were 4 sequential trips. Read-only; 60 per minute per member, counted alongside the queries. |
 | `saveProfileBundle` | user | `profile`, `preferences?`, `houseRules?`, `markOnboarded?` | 2 (was ~8 over 3 HTTP requests) | Blank form fields are treated as "not provided" instead of failing enum validation. `budget_min ≤ budget_max`. `avatar_url` must point to our own `avatars` bucket (blocks external tracking-pixel URLs). Upserts use `onConflict: 'profile_id'`; the second save used to fail. Empty sections are skipped. |
-| `searchRoommates` | user | city?, gender?, limit ≤ 50, offset | 1 | Viewer excluded. Only onboarded profiles are shown. Paged with limit + 1 (no `COUNT(*)`). |
+| `searchRoommates` | user | city?, area?, gender?, limit ≤ 50, offset | 1 (2 with an area) | Viewer excluded. Only onboarded profiles are shown. Paged with limit + 1 (no `COUNT(*)`). With `area`: that area's people first, then nearby, then the rest, best match first inside each group (first page only). |
 
 ### Marketplace and listings: `actions/marketplace.actions.ts`, `actions/property.actions.ts`
 
 | Endpoint | Access | Input | Round trips | Edge cases handled |
 |---|---|---|---|---|
-| `getMarketplaceData` | user | city | 1 (3 parallel queries; was 22 HTTP requests) | Photos, amenities and owner are embedded via the new `properties_owner_profile_fkey`. Saved state comes in the same call. |
+| `getMarketplaceData` | user | `{ city, area? }` | 1 (3 parallel queries, or 5 with an area; was 22 HTTP requests) | Photos, amenities and owner are embedded via the new `properties_owner_profile_fkey`. Saved state comes in the same call. **With `area`** (a neighbourhood of the city) rooms and people are ordered that area first, then nearby areas (within 6 km, nearest first), then the rest of the city, and each card carries `areaTier` and `areaKm`. The area's own rows are fetched with their own query next to the city-wide one, so newer listings elsewhere can never push them out; both run in parallel. See `lib/geo.ts`. |
 | `createProperty` | user | full listing + amenities[] ≤ 30 | 1 | **Free-text fields accept any characters** (symbols, emoji, any language); only NUL bytes are removed. Generous caps only: title 200, description 5000, address 500. Any date is accepted. Only rent (1 to 10,000,000) and city are really required. Listing and amenities are saved in one transaction. Amenity names match ignoring case and punctuation ("Wi-Fi" = "WiFi"); unknown names are ignored. |
 | `updateProperty` | user | id, changes (partial; at least one field; may include `status` `active`/`paused`) | 1 | Scoped to the owner; deleted listings can't be edited; "not yours" → NOT_FOUND, never a false success. **Also pauses and resumes** (the former `setPropertyStatus`), so the edit screen saves details and status in one request. |
 | `deleteProperty` | user | id | 1 | Soft delete. Already deleted or not yours → NOT_FOUND (it used to report success either way). |
@@ -105,34 +105,88 @@ Sending and marking read go from the browser straight to Supabase because they'r
 |---|---|---|---|---|
 | `reportContent` | user | targetType, targetId, reason (enum), description ≤ 1000 | 1 | **New.** The report dialogs used to fake success with a timer, so no report ever reached the admin queue. You can't report yourself. A repeat report while the first is open → "You've already reported this". |
 | `blockUser` / `unblockUser` | user | userId | 1 (the blocked list comes with `getProfileOverview`) | **New** (the block modal was UI only). Idempotent; you can't block yourself. Blocking stops new chats and new messages both ways. |
-| `listReports` | admin | status?, limit ≤ 50, offset | 2 (role + query) | Paged; replaces the unpaged `getAllReports`. |
-| `updateReportStatus` | admin | id, status (enum), notes? | 2 | Records `moderator_id`. The admin screen only changes a row's status after the server confirms. |
+| `listReports` | staff | status?, limit ≤ 50, offset | 2 (role + query) | Paged; replaces the unpaged `getAllReports`. |
+| `updateReportStatus` | staff | id, status (enum), notes? | 2 + log | Records `moderator_id`. When a report is closed for the first time, the person who filed it is emailed the outcome (see Staff below). **Bug fixed in 024:** every call used to fail, because the table had an `updated_at` trigger but no `updated_at` column. |
 
 ### Account and notifications: `actions/account.actions.ts`
 
 | Endpoint | Access | Input | Limits | Notes |
 |---|---|---|---|---|
-| `exportMyData` | user | none | 5 per hour | Everything held about the member as one JSON document (profile incl. own phone, preferences, listings with photos, favourites, blocks, reports filed, notification settings, messages capped at the latest 5,000). The right of access under the DPDP Act. |
-| `deleteMyAccount` | user | `{ confirm: "DELETE" }` | 3 per hour | Removes stored photos, then deletes the auth user; every table cascades from it. Admins cannot delete themselves here, so the last admin cannot lock the team out. |
-| `setNotificationSettings` | user | `{ emailMessages }` | default | Email on new messages. On by default; at most one email per conversation every 15 minutes. The current value comes with `getProfileOverview`. |
+| `exportMyData` | user | none | 5 per hour | Everything held about the member as one JSON document (profile incl. own phone, preferences, listings with photos, favourites, blocks, reports filed, feedback sent, notification settings, messages capped at the latest 5,000). The right of access under the DPDP Act. |
+| `deleteMyAccount` | user | `{ confirm: "DELETE" }` | 3 per hour | Removes stored photos and any feedback they wrote, then deletes the auth user; every table cascades from it. Admins cannot delete themselves here, so the last admin cannot lock the team out. |
+| `setNotificationSettings` | user | `{ emailMessages?, emailUpdates? }` | default | `emailMessages`: new chat messages (at most one email per conversation every 15 minutes). `emailUpdates`: reminders about listings, requests to confirm where someone lives, and the outcome of reports. Both on by default. The current values come with `getProfileOverview`. |
 
-### Admin: `actions/moderation.actions.ts`
+### Staff: admins and moderators. `actions/moderation.actions.ts`, `actions/staff.actions.ts`
 
-Every admin endpoint requires the admin role, and the SQL functions behind them refuse anyone else even if called directly.
+Two staff roles, enforced in three places (the action guard, the page, and the database):
 
-| Endpoint | Round trips | Notes |
+| | Admin | Moderator |
 |---|---|---|
-| `getAdminDashboard` | 1 | **Every number and chart in one request** (SQL function `admin_dashboard`): members by type, listings by state, reports by status and reason, engagement, per-city supply and demand, listing mix, busiest areas, 30-day trends, the sign-up funnel and the last 10 admin actions. |
-| `listUsers` | 1 | Members by `kind` (`tenant`, `owner`, `admin`) and `status` (`active`, `suspended`) with name or email search. Each row has listing count, open reports against them and whether the profile is finished. |
-| `listListings` | 1 | Listings by state: `live`, `paused`, `deleted` ("previous"), `hidden`, with search by title, area, owner name or email. Each row has owner, photos, saves and open reports. |
-| `listReports` | 2 | Filter by status (`pending` = open + in review), what was reported (`listing` / `user`) and reason. Each row includes how many reports are pending against the same target, to spot repeat offenders. |
-| `updateReportStatus` | 1 + log | Open, in review, resolved, dismissed, with an optional note. Logged. |
-| `setUserSuspended` | 3 + log | `{ userId, suspended, note? }`. Sets `users.is_active` and bans the Auth user, so they are signed out and cannot sign in again. Admins cannot suspend themselves or other admins. Logged. |
-| `setListingHidden` | 1 + log | `{ listingId, hidden, note? }`. Hides from everyone except the owner and admins; the owner cannot undo it. Logged. |
+| Overview and analytics | yes | no (lands on Reports) |
+| Reports: read, resolve, dismiss, reopen | yes | yes |
+| Members: list, suspend, restore | yes (not other admins) | yes (not admins or other moderators) |
+| Listings: list, hide, show, bulk hide / show | yes | yes |
+| Appeals and feedback (Inbox) | yes | yes |
+| Make or remove moderators | yes | no |
+| CSV export | yes | no |
+| Admin log | read | writes its own lines, cannot read it |
+
+`defineAction` access levels: `public`, `user`, `staff` (admin or moderator) and `admin`. A moderator is a flag on the member (`users.is_moderator`), not a role, so a moderator is still a tenant or an owner. The flag can only be changed by an admin or the service key (trigger `protect_user_privileged_columns`). Moderators have **no table rights of their own**: their actions run through the service client after `defineAction` has checked that they are staff and have passed two-step verification, so someone holding a moderator's password and the public API key reaches nothing directly.
+
+**Two-step verification (TOTP).** Every admin and moderator must enter a code from an authenticator app before the admin area opens. The first visit to `/admin` sends them to `/admin/mfa` to scan a QR code; after that, each sign-in asks for the 6-digit code. It is enforced at three layers: the page redirects, `defineAction` refuses staff actions on a password-only session (`REQUIRE_STAFF_MFA`, default on in production), and the database's `is_admin()` / `is_staff()` require an `aal2` session (`private.app_settings` key `require_staff_mfa`, default on). The third layer matters most: the anon key is public, so a stolen admin password could otherwise call the admin SQL functions straight through the API. Verified with a real TOTP code against Supabase, including that attack (see §7).
+
+| Endpoint | Access | Round trips | Notes |
+|---|---|---|---|
+| `getAdminDashboard` | admin | 1 | **Every number and chart in one request** (SQL function `admin_dashboard`): members by type (and moderators), listings by state (live, paused, rented, expired, previous, hidden, due for confirmation), reports by status and reason, engagement, per-city supply and demand, listing mix, busiest areas, 30-day trends, the sign-up funnel, unread appeals and feedback, and the last 10 admin actions. |
+| `getStaffCounts` | staff | 1 (3 parallel counts) | The three tab badges a moderator sees (they have no dashboard). |
+| `listUsers` | staff | 1 | Members by `kind` (`tenant`, `owner`, `admin`, `moderator`) and `status`, with name or email search. Each row has listing count, open reports against them and whether the profile is finished. |
+| `listListings` | staff | 1 | Listings by state: `live`, `paused`, `rented`, `expired`, `deleted` ("previous"), `hidden`, with search by title, area, owner name or email. |
+| `listReports` | staff | 2 | Filter by status (`pending` = open + in review), what was reported and reason, with how many reports are pending against the same target. |
+| `updateReportStatus` | staff | 1 + log | Open, in review, resolved, dismissed, with an optional internal note. **Closing a report for the first time emails the person who filed it** ("we acted" or "we reviewed it and found nothing to act on"). The row is stamped with `reporter_notified_at` by an atomic update, so reopening and closing again never sends a second email. The internal note and the name of the reported person are never in the email. |
+| `setUserSuspended` | staff | 3 + log | `{ userId, suspended, note? }`. Sets `users.is_active` and bans the Auth user. Refused for yourself, for admins, and (for moderators) for other moderators. A suspended member also cannot send chat messages or feedback (migration 024 closed a gap: they could chat until their token expired). Logged with the reason, which whoever reviews an appeal sees. |
+| `setListingHidden` | staff | 1 + log | `{ listingId, hidden, note? }`. Hides from everyone except the owner and admins; the owner cannot undo it. |
+| `bulkSetListingsHidden` | staff | 1 + log | `{ ids ≤ 100 }` **or** `{ ownerId }` (everything one person posted), plus `hidden`, `note?`. Only listings that actually change are counted, and each gets its own audit line. |
+| `setModerator` | admin | 2 + log | Make someone a moderator or remove it. Refused for yourself, for admins, and for suspended accounts. Takes effect at once (the viewer cache is cleared). |
+| `exportCsv` | admin | 2 + log | `members`, `listings` or `reports` as a spreadsheet file. No phone numbers, dates of birth or chat content. Capped at 5,000 rows, 10 per hour, logged. Cells starting with `= + - @` are prefixed with an apostrophe so a member cannot plant a spreadsheet formula. UTF-8 with a byte-order mark so Gujarati and Hindi open correctly in Excel. |
+| `listAppeals` / `decideAppeal` | staff | 2 / 2-3 + log | Appeals from suspended people, oldest first, each with the reason they were suspended. Granting restores the account at once; either decision emails the person (sent whatever their notification settings, because they cannot sign in to see it). An appeal can be decided once. |
+| `listFeedback` / `setFeedbackStatus` | staff | 2 / 1 | New, seen, done. |
 
 **Tenant or owner?** `users.role` is set once at sign-up and nothing updates it when someone lists a room, so it cannot be trusted for this. A member is an **owner** if their role is `owner` or they have at least one listing that is not deleted. Everyone else, except admins, is a **tenant**. The rule lives in one place (the SQL functions) so the counts on the overview always match the lists.
 
-**Audit log.** Every suspend, restore, hide, show and report decision is written to `admin_audit` with who did it, what, to whom and the reason, and the dashboard shows the latest ten. The table is append-only: through the API nobody can edit or delete a line, and only admins can read it.
+**Audit log.** Every suspend, restore, hide, show, report decision, appeal decision, moderator change and CSV export is written to `admin_audit` with who did it, what, to whom and the reason, and the dashboard shows the latest ten. The table is append-only: through the API nobody can edit or delete a line, and only admins can read it.
+
+### Support: `actions/support.actions.ts`
+
+| Endpoint | Access | Limits | Notes |
+|---|---|---|---|
+| `submitAppeal` | **public** | 5 per hour per IP, 3 per day per email | A suspended person asks for a review from `/appeal` (linked from the sign-in message). It answers the **same way whether or not the email belongs to a suspended account**, so it cannot be used to find out who is registered. Only a genuinely suspended account gets a row, and only one appeal can be open at a time. Email is matched ignoring case, with `_` and `%` taken literally. |
+| `sendFeedback` | user | 10 per hour, plus a database trigger of 20 per day | `{ category: problem \| idea \| other, message 5-2000, page? }`. Row Level Security accepts only your own id and only while you are active. Members cannot read feedback back, even their own; staff read it in the Inbox. |
+
+### Listing lifecycle: `actions/property.actions.ts`
+
+| Endpoint | Access | Notes |
+|---|---|---|
+| `setListingLifecycle` | owner | `{ id, action: renew \| rented }`, one call to the SQL function `set_listing_lifecycle` (checks the listing is yours and not deleted). `renew` makes it live for another 30 days, whether it was paused by hand, paused automatically or marked rented. `rented` pauses it and keeps it on record. Owners cannot write `filled_at` or `last_confirmed_at` directly (column grants). Making a paused listing live again by any route resets its 30-day clock (trigger). |
+
+**The 30-day cycle.** A listing that is not confirmed for 30 days is paused; a reminder goes out when 7 days remain. This keeps Explore free of places that were rented weeks ago. The daily job is `GET /api/cron/listing-freshness` (Vercel Cron, 03:00 IST): it calls the SQL function `run_listing_freshness`, which selects and updates in one statement (so it is safe to run twice and never double-emails), returns who to email, and the route sends the messages ten at a time. Deleted listings are never touched, a move-in date in the past does not block the update, and owners who switched "updates" emails off are still paused but not emailed.
+
+### Paid listings: `actions/billing.actions.ts`
+
+Owners: first listing free for 30 days, then ₹49 per 30 days; tenants listing where they live are free (one at a time). No payment gateway: UPI to the platform's own UPI ID, matched by an admin. All of it is behind `private.app_settings 'billing'` (default off). The rules are database triggers (migration 025), so they hold for direct API calls too.
+
+| Endpoint | Access | Notes |
+|---|---|---|
+| `getMyBilling` | user | `my_billing()`: is billing on, price, period, whether this owner still has the free listing, UPI ID and payee name. 60 per minute, counted alongside the query. |
+| `startListingPayment` | owner | `{ propertyId }`. Creates (or returns) the open payment for a listing that is waiting, ended, or within a week of ending: a reference (`RLK-XXXXXXXX`) to write in the UPI note, and ₹49. One open payment per listing; 20 requests a day. |
+| `submitListingPayment` | owner | `{ paymentId, utr }`. The UTR must be 12 digits (spaces ignored) and cannot be used for another payment. 10 per hour. Emails a receipt for the details. |
+| `cancelListingPayment` | owner | Only before the UTR is sent. |
+| `listPayments` | **admin** | Waiting / not paid / approved / rejected / all, with owner, listing and UTR. |
+| `decidePayment` | **admin** | `{ id, decision: approve \| reject, note? }`. Approve makes the listing live for 30 days (row-locked, once only; refused if the listing was deleted) and emails the owner; reject emails the reason. Logged. |
+| `importBankStatement` | **admin** | `{ csv }`. Finds the Credit / Deposit / Amount column and a 12-digit reference per row, then approves only an exact UTR with the exact amount. Reports wrong amounts, unknown references and already-decided rows; nothing is guessed. 5,000 rows, 20 per hour. |
+| `exportCsv` (`payments`) | admin | Every payment, for your accounts. |
+| `createProperty` | user | Now also returns `needsPayment`: a second owner listing is saved but not live. |
+
+**What the database enforces (billing on):** every insert gets `last_confirmed_at`, `needs_payment`, `posted_kind` from the server; the first owner listing ever is free (deleted ones still count, so delete-and-repost does not win another); later ones are saved as `paused` + `needs_payment`; a billable listing becomes live only inside a period already paid (resume), or in the transaction that approved its payment; `details.postedBy` cannot be changed; an owner cannot use the free "I live here" lane; `restore_property` is revoked; a tenant's "I live here" listing is capped at one. The daily job marks owner listings that ran out as `needs_payment` instead of offering a free confirmation, and lapses unpaid requests after a week.
 
 ### Account type and residents: `actions/account.actions.ts`, `actions/residents.actions.ts`
 
@@ -141,8 +195,8 @@ Every admin endpoint requires the admin role, and the SQL functions behind them 
 | `setAccountType` | user | `{ type: 'tenant' \| 'owner' }`. Chosen in onboarding, changeable in Profile. Goes through the SQL function `set_account_type`; editing `users.role` directly is still refused, and admins cannot be switched. |
 | `getMyPlaces` | user | **The owner's whole dashboard in one request** (SQL function `owner_overview`, scoped to the caller): each place with enquiries, saves, services and residents (including the private phone, rent, deposit and notes), plus totals: places, live, people living there, requests waiting, monthly rent collected, agreements ending within 60 days or already over. 60 per minute, counted alongside the query. |
 | `saveResident` | owner of the place | Add or edit a person living in one of your places. Works for people who are not on Relok. Row Level Security: only the place's owner can write, and the owner cannot link another member (a member links themselves). |
-| `setResidentStatus` | owner of the place | `active` (confirm a request or reinstate), `ended` (moved out) or `delete` (remove the record). |
-| `requestResidency` | user | "I live here". Creates a pending request on someone else's active listing; the owner must confirm. Refuses your own listing, duplicates, and more than 5 pending requests. |
+| `setResidentStatus` | owner of the place | `active` (confirm a request or reinstate), `ended` (moved out) or `delete` (remove the record). Confirming a waiting request emails the member. **Deleting a listing ends every residency on it** (migration 024): before, tenants kept a dead place on their profile and dead pending requests counted towards their limit of 5. |
+| `requestResidency` | user | "I live here". Creates a pending request on someone else's active listing; the owner must confirm, and **is emailed straight away** (sent after the response, so the tenant never waits for the mail provider). Refuses your own listing, duplicates, and more than 5 pending requests. |
 | `updateMyResidency` | user | `show` / `hide` yourself on the listing, or `leave` (also cancels a pending request). Only the resident controls whether they are shown. |
 
 **Who lives here: what each person can see.**
@@ -163,6 +217,7 @@ A tenant who posts the place they live in (`postedBy = tenant`) is added as a re
 |---|---|---|
 | `GET /api/health` | public | `{"status":"ok"}`. With `?deep=1` also checks the database and returns `dbMs`; 503 if it fails. Point your uptime monitor here. |
 | `POST /api/webhooks/message` | shared secret | Called by the database trigger when a message is inserted. Checks `x-webhook-secret` (constant-time), validates the body, finds the recipient, honours suspension and notification settings, throttles, and sends the email through Resend. Wrong or missing secret → 401. |
+| `GET /api/cron/listing-freshness` | `Authorization: Bearer <CRON_SECRET>` | The daily job described under Listing lifecycle. Compared in constant time; wrong or missing secret → 401. |
 | `GET /auth/callback` | public | See Auth above. |
 | `GET /robots.txt`, `/sitemap.xml`, `/opengraph-image` | public | Search and sharing. |
 
@@ -220,7 +275,7 @@ That's all. No try/catch, no auth boilerplate, no `createClient()` calls in acti
 ### Client patterns
 ```tsx
 // Read: refetches when city changes, ignores stale responses, keeps old data while loading
-const { data, error, isLoading, reload } = useServerData(() => getMarketplaceData(city), [city])
+const { data, error, isLoading, reload } = useServerData(() => getMarketplaceData({ city, area }), [city, area])
 
 // Write: pending state, error message, double-submit guard
 const report = useAction(reportContent)
@@ -241,13 +296,23 @@ Run in order. `013_api_workflow_fixes.sql` contains:
 - SQL functions `start_conversation`, `create_property`, `add_property_images`, `reorder_property_images`.
 - Constraints: message length 1–2000; one open report per reporter per target; no self-blocks; report description ≤ 1000.
 
+`024_launch_readiness.sql` adds:
+- Listing freshness (`last_confirmed_at`, `renew_reminded_at`, `auto_paused_at`, `filled_at`), `set_listing_lifecycle`, `run_listing_freshness` (service key only) and the trigger that resets the clock when a listing goes live.
+- `users.is_moderator`, `is_staff()`, `mfa_satisfied()`, and `is_admin()` rewritten to require an `aal2` session unless `private.app_settings.require_staff_mfa = 'off'`. The access-token hook now also carries `user_mod`.
+- `appeals` and `feedback` tables (RLS, column grants, one open appeal per person, rate-limit trigger on feedback).
+- `notification_settings.email_updates`; `reports.reporter_notified_at`.
+- **Bug fixes:** `reports.updated_at` (closing a report always failed), chat messages from suspended members, tenants keeping dead residencies after an owner deletes a listing.
+- Re-created `admin_list_users`, `admin_list_listings`, `admin_dashboard` and `owner_overview` with the new fields. The file can be run twice.
+
+`025_paid_listings.sql` adds: the billing settings (`private.app_settings`), `properties.posted_kind` and `needs_payment`, the `listing_payments` table (no direct writes), the guard triggers, `my_billing`, `start/submit/cancel_listing_payment`, admin `approve_listing_payment`, `reject_listing_payment`, `approve_payments_by_utr`, `list_listing_payments`, a revenue block in `admin_dashboard()`, billing fields in `owner_overview()`, and expiry in `run_listing_freshness` that asks billable owners for payment. It revokes `restore_property`, and can be run twice.
+
 `001` also now enables `btree_gist`. Without it, `002` fails on a fresh database (GiST index on latitude/longitude). If your database already ran 002 successfully, the extension is already enabled and nothing changes.
 
 ---
 
 ## 5. Round-trip audit (2 December 2026)
 
-Measured on a production build against a real Supabase project: each page is loaded fresh as a signed-in member, counting the server-action requests the browser sends and the Supabase calls the server makes (a preload script logs every outgoing request). 37 endpoints remain (down from 38 after the audit, then the admin list view and the owner and resident features were added).
+Measured on a production build against a real Supabase project: each page is loaded fresh as a signed-in member, counting the server-action requests the browser sends and the Supabase calls the server makes (a preload script logs every outgoing request). 54 endpoints now: 37 after the first audit and the owner features, plus 11 for the launch-readiness work (staff, support and the listing lifecycle) and 6 for paid listings. Each of the new ones is one database call, or runs its counts in parallel; none of the new screens adds a sequential round trip.
 
 | Page | Browser requests | Server database calls | What changed |
 |---|---|---|---|
@@ -288,8 +353,8 @@ Still sequential, on purpose or for later:
 |---|---|---|
 | Types | `npm run typecheck` | Strict TypeScript against the generated database types |
 | Lint | `npm run lint` | ESLint, including Next.js rules |
-| Unit tests | `npm test` | Validators, `defineAction` (access, suspension, rate limit, error mapping), listing form logic, matching score, email, slugs, redirect-path safety |
-| Database tests | `npm run test:db` | Applies every migration to a fresh Postgres, then runs behaviour and security checks as different signed-in users (owner, member, admin, anonymous): RLS, column grants, triggers, abuse limits, cities, free text, details, notifications, realtime |
+| Unit tests | `npm test` | Validators, `defineAction` (access levels, staff and two-step verification, suspension, rate limit, error mapping), listing form and draft logic, listing freshness, CSV safety, matching score, email templates, slugs, redirect-path safety |
+| Database tests | `npm run test:db` | Applies every migration to a fresh Postgres, then runs behaviour and security checks as different signed-in users (owner, member, admin, anonymous): RLS, column grants, triggers, abuse limits, cities, free text, details, notifications, realtime, residents, admin analytics, two-step verification on and off, moderators, listing lifecycle, the freshness job, appeals, feedback |
 | Build | `npm run build` | Compiles and prerenders |
 | Smoke | `npm run smoke -- <url>` | Against a running site: health, public pages, every app page and listing URL redirects to sign-in, headers, robots, sitemap, manifest, webhook secret |
 | CI | `.github/workflows/ci.yml` | All of the above except smoke, on every pull request |

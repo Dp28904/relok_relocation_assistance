@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { LifeBuoy } from 'lucide-react';
 import { navFor, isActivePath } from './navConfig';
 import { Logo } from './Logo';
+import { homeFor } from '@/lib/home';
 import { UserMenu } from './UserMenu';
 import type { ShellViewer } from './AppShell';
 
@@ -15,11 +16,11 @@ export function Sidebar({ viewer }: { viewer: ShellViewer }) {
   return (
     <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line bg-white lg:flex">
       <div className="px-5 pb-4 pt-5">
-        <Logo />
+        <Logo href={homeFor(viewer.role)} />
       </div>
 
       <nav aria-label="Main" className="flex-1 space-y-0.5 overflow-y-auto px-3">
-        {navFor(viewer.isAdmin, viewer.role).map((item, i, all) => {
+        {navFor(viewer.isStaff, viewer.role).map((item, i, all) => {
           const active = isActivePath(pathname, item.href);
           const Icon = item.icon;
           return (

@@ -11,7 +11,7 @@ You need Node 22 (`nvm use`) and a Supabase project. Use a **development** proje
 ```bash
 cp .env.example .env.local        # fill in the Supabase URL, anon key and service-role key
 npm install
-# apply supabase/migrations/001 … 023 in order (SQL editor, or `supabase db push`)
+# apply supabase/migrations/001 … 025 in order (SQL editor, or `supabase db push`)
 npm run dev                       # http://localhost:3000
 ```
 
@@ -48,7 +48,7 @@ features/       UI and hooks, one folder per feature (admin, chats, places, post
 components/     Shared UI: ui, layout, common, auth, legal, pwa
 lib/            Server guard, repositories, validators, types, Supabase clients
 hooks/ types/   Shared React hooks and type declarations
-supabase/       migrations/ (001-023), tests/ (SQL suite), seed data
+supabase/       migrations/ (001-025), tests/ (SQL suite), seed data
 scripts/        gen-db-types.sh, seed-demo.sh, smoke.mjs
 tests/          Vitest unit tests
 public/         Icons, manifest, service worker

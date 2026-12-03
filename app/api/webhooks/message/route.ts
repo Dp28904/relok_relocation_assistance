@@ -1,22 +1,13 @@
-import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { newMessageEmail, sendEmail } from '@/lib/email';
 import { tryHit } from '@/lib/security/rate-limit';
+import { secretMatches } from '@/lib/security/secret';
 
 export const dynamic = 'force-dynamic';
 
 const Body = z.object({ message_id: z.string().uuid() });
-
-/** Constant-time comparison, so the secret can't be guessed from response timing. */
-function secretMatches(given: string | null): boolean {
-  const expected = process.env.WEBHOOK_SECRET;
-  if (!expected || !given) return false;
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
 
 /**
  * Called by the database (trigger notify_new_message, migration 019) after a
@@ -27,7 +18,7 @@ function secretMatches(given: string | null): boolean {
  * Authenticated by the x-webhook-secret header; not reachable with a session.
  */
 export async function POST(request: Request) {
-  if (!secretMatches(request.headers.get('x-webhook-secret'))) {
+  if (!secretMatches(request.headers.get('x-webhook-secret'), process.env.WEBHOOK_SECRET)) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
   const parsed = Body.safeParse(await request.json().catch(() => null));

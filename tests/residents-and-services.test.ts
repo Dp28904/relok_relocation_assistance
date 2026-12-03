@@ -46,8 +46,9 @@ describe('navigation by account type', () => {
     expect(navFor(true, 'admin').some((i) => i.label === 'My places')).toBe(false);
   });
 
-  it('keeps the phone tab bar at five items for every type', () => {
-    for (const role of ['tenant', 'owner', 'admin'] as const) expect(tabsFor(role)).toHaveLength(5);
+  it('keeps the phone tab bar at five items for tenants and admins, three for owners', () => {
+    for (const role of ['tenant', 'admin'] as const) expect(tabsFor(role)).toHaveLength(5);
+    expect(tabsFor('owner')).toHaveLength(3);
     expect(tabsFor('owner').map((i) => i.label)).toContain('My places');
     expect(tabsFor('owner').map((i) => i.label)).not.toContain('Matches');
     expect(tabsFor('tenant').map((i) => i.label)).toContain('Matches');

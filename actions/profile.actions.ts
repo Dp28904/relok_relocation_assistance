@@ -36,7 +36,7 @@ export const getProfileOverview = defineAction(
       new ProfilesRepository(db).findWithDetailsByUserId(user.id),
       new PropertiesRepository(db).findByOwner(user.id, undefined, 50),
       new FavoritesRepository(db).listSavedListings(user.id),
-      db.from('notification_settings').select('email_messages').eq('user_id', user.id).maybeSingle(),
+      db.from('notification_settings').select('email_messages, email_updates').eq('user_id', user.id).maybeSingle(),
       new ModerationRepository(db).listBlocked(user.id),
       db.rpc('my_residences'),
       db.from('users').select('role').eq('id', user.id).maybeSingle(),
@@ -46,9 +46,18 @@ export const getProfileOverview = defineAction(
       profile,
       preferences: one(user_preferences),
       houseRules: one(house_rules),
-      listings: listings.map((row) => ({ ...toRoomListing(row), status: row.status ?? 'active' })),
+      listings: listings.map((row) => ({
+        ...toRoomListing(row),
+        status: row.status ?? 'active',
+        filledAt: row.filled_at ?? null,
+        autoPausedAt: row.auto_paused_at ?? null,
+        lastConfirmedAt: row.last_confirmed_at ?? null,
+        reminded: !!row.renew_reminded_at,
+        needsPayment: !!row.needs_payment,
+      })),
       saved: saved.map((row) => ({ ...toRoomListing(row), isSaved: true })),
       emailMessages: notifications.data?.email_messages ?? true,
+      emailUpdates: notifications.data?.email_updates ?? true,
       blocked,
       accountType: (account.data?.role === 'owner' ? 'owner' : 'tenant') as 'tenant' | 'owner',
       residences: (residences.data ?? []) as unknown as MyResidence[],
@@ -111,11 +120,13 @@ export const searchRoommates = defineAction(
     name: 'searchRoommates',
     input: Paging.extend({
       city: City.optional(),
+      /** A neighbourhood of the city: its people come first, then nearby areas, then the rest. */
+      area: z.string().trim().max(60).optional(),
       gender: GenderPreferenceSchema.optional(),
     }),
     rateLimit: (_i, { user }) => [{ key: `read:people:${user!.id}`, max: 60, windowSeconds: 60 }],
     rateLimitMode: 'alongside',
   },
-  async ({ city, gender, limit, offset }, { db, user }) =>
-    findRoommateCards(db, user.id, { city, gender }, limit, offset)
+  async ({ city, area, gender, limit, offset }, { db, user }) =>
+    findRoommateCards(db, user.id, { city, gender, area }, limit, offset)
 )

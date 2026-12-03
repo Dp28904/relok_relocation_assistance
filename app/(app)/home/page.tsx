@@ -1,6 +1,9 @@
 import React, { Suspense } from 'react';
+import { redirect } from 'next/navigation';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { MarketplaceView } from '@/features/marketplace/components/MarketplaceView';
+import { getViewer } from '@/lib/viewer';
+import { areaMentioned } from '@/lib/geo';
 
 export const metadata = {
   title: 'Explore · Relok',
@@ -9,11 +12,16 @@ export const metadata = {
 
 export const dynamic = 'force-dynamic';
 
-export default function HomePage() {
+export default async function HomePage() {
+  // The app shell already loaded the viewer (cached), so this costs nothing.
+  const viewer = await getViewer();
+  // Owners list places, they do not search for one: their home is My places.
+  if (viewer?.role === 'owner') redirect('/places');
+
   return (
     <PageContainer>
       <Suspense>
-        <MarketplaceView />
+        <MarketplaceView home={{ city: viewer?.city ?? 'Ahmedabad', area: areaMentioned(viewer?.city ?? 'Ahmedabad', viewer?.locality) }} />
       </Suspense>
     </PageContainer>
   );

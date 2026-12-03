@@ -2,6 +2,7 @@
 
 import { defineAction } from '@/lib/server/action'
 import { findListingCards, findRoommateCards } from '@/lib/services/marketplace'
+import { z } from 'zod'
 import { City } from '@/lib/validators/common'
 
 /**
@@ -17,15 +18,16 @@ import { City } from '@/lib/validators/common'
 export const getMarketplaceData = defineAction(
   {
     name: 'getMarketplaceData',
-    input: City,
+    input: z.object({ city: City, area: z.string().trim().max(60).optional() }),
     // Scraping guard that adds no latency: counted in parallel with the queries.
     rateLimit: (_i, { user }) => [{ key: `read:explore:${user!.id}`, max: 60, windowSeconds: 60 }],
     rateLimitMode: 'alongside',
   },
-  async (city, { db, user }) => {
+  async ({ city, area }, { db, user }) => {
+    // With an area chosen: that area first, then nearby areas, then the rest of the city (lib/geo.ts).
     const [rooms, roommates] = await Promise.all([
-      findListingCards(db, user.id, { city }, 30),
-      findRoommateCards(db, user.id, { city }, 30),
+      findListingCards(db, user.id, { city, area }, 30),
+      findRoommateCards(db, user.id, { city, area }, 30),
     ])
     return { rooms: rooms.items, roommates: roommates.items, hasMoreRooms: rooms.hasMore }
   }

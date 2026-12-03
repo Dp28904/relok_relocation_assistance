@@ -33,6 +33,7 @@ USERS=(
   "harsh@relok.test|Harsh@Demo2026|Harsh Brahmbhatt|Gandhinagar"
   "mehul@relok.test|Mehul@Demo2026|Mehul Broker|Ahmedabad"
   "suspended@relok.test|Suspended@Demo2026|Sam Suspended|Ahmedabad"
+  "moderator@relok.test|Moderator@Demo2026|Meena Moderator|Ahmedabad"
 )
 
 tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
@@ -80,7 +81,8 @@ INSERT INTO seed_people VALUES
  ('kavita@relok.test','Kavita Trivedi','owner',true,false,'Gandhinagar','Sector 7','Female','Property Manager','1985-04-21','Manage flats across Gandhinagar sectors and Infocity.','+91 98250 55503',NULL,NULL,NULL,NULL,NULL),
  ('harsh@relok.test','Harsh Brahmbhatt','owner',true,false,'Gandhinagar','GIFT City','Male','Real Estate Consultant','1988-10-05','Apartments near GIFT City, Kudasan and Sargasan.','+91 98250 55504',NULL,NULL,NULL,NULL,NULL),
  ('mehul@relok.test','Mehul Broker','owner',true,false,'Ahmedabad','Prahlad Nagar','Male','Broker','1990-01-15','Broker. Demo: one of his listings was hidden by moderators.','+91 98250 55505',NULL,NULL,NULL,NULL,NULL),
- ('suspended@relok.test','Sam Suspended','tenant',false,true,'Ahmedabad','Satellite','Male','Freelancer','1994-03-03','Demo: suspended account. Cannot sign in.',NULL,6000,12000,'Both','Allowed',2);
+ ('suspended@relok.test','Sam Suspended','tenant',false,true,'Ahmedabad','Satellite','Male','Freelancer','1994-03-03','Demo: suspended account. Cannot sign in.',NULL,6000,12000,'Both','Allowed',2),
+ ('moderator@relok.test','Meena Moderator','tenant',true,false,'Ahmedabad','Navrangpura','Female','Community Moderator','1994-06-12','Relok moderator. Works the report queue, members, listings and appeals.',NULL,NULL,NULL,NULL,NULL,NULL);
 
 CREATE TEMP TABLE demo ON COMMIT DROP AS
 SELECT s.*, u.id AS uid, p.id AS pid
@@ -101,7 +103,7 @@ DELETE FROM public.blocks    WHERE blocker_id IN (SELECT uid FROM demo) OR block
 DELETE FROM public.favorites WHERE user_id IN (SELECT uid FROM demo);
 DELETE FROM public.conversations c WHERE EXISTS (
   SELECT 1 FROM public.conversation_participants cp WHERE cp.conversation_id = c.id AND cp.user_id IN (SELECT uid FROM demo));
-DELETE FROM public.properties WHERE owner_id IN (SELECT uid FROM demo);
+DELETE FROM public.properties WHERE owner_id IN (SELECT id FROM public.users WHERE email LIKE '%@relok.test');
 
 -- ------------------------------------------------- roles, profiles, prefs
 -- No user JWT in this session, so the role-protection trigger allows these.
@@ -334,6 +336,40 @@ SELECT p.id, nu.id, 'Nisha Parmar', 'Product designer', current_date - 300, 'act
 FROM public.properties p JOIN public.users fu ON fu.id = p.owner_id AND fu.email = 'fatima@relok.test'
 JOIN public.users nu ON nu.email = 'nisha@relok.test'
 WHERE p.status <> 'deleted' ON CONFLICT DO NOTHING;
+
+-- ------------------------------------------------------------ launch features (migration 024)
+-- Staff two-step verification is OFF on a development project so the public demo passwords work.
+-- Production must leave it on (the default): see docs/DEPLOYMENT.md.
+INSERT INTO private.app_settings VALUES ('require_staff_mfa', 'off') ON CONFLICT (key) DO UPDATE SET value = 'off';
+
+UPDATE public.users SET is_moderator = (email = 'moderator@relok.test') WHERE email LIKE '%@relok.test';
+
+-- Paid listings (migration 025): demo payee settings, billing OFF so the demo behaves as before.
+-- Turn it on to try the owner payment flow:  update private.app_settings set value = 'on' where key = 'billing';
+INSERT INTO private.app_settings VALUES ('upi_id', 'relok@devbank'), ('upi_payee_name', 'Relok Demo'), ('billing', 'off')
+  ON CONFLICT (key) DO UPDATE SET value = excluded.value;
+DELETE FROM public.listing_payments WHERE owner_id IN (SELECT id FROM public.users WHERE email LIKE '%@relok.test');
+
+DELETE FROM public.appeals  WHERE user_id IN (SELECT id FROM public.users WHERE email LIKE '%@relok.test');
+DELETE FROM public.feedback WHERE user_id IN (SELECT id FROM public.users WHERE email LIKE '%@relok.test');
+INSERT INTO public.appeals (user_id, message, created_at)
+SELECT id, 'A former flatmate reported me after a rent dispute. We settled it and I can share the messages. Please review the suspension.', now() - interval '1 day'
+FROM public.users WHERE email = 'suspended@relok.test';
+INSERT INTO public.feedback (user_id, category, message, page, created_at)
+SELECT u.id, c, m, pg, now() - make_interval(hours => h)
+FROM (VALUES
+  ('riya@relok.test',   'problem', 'The photo upload spinner never stops on my phone when I add more than ten photos.', '/post', 5),
+  ('karan@relok.test',  'idea',    'Please add a filter for places within walking distance of Infocity.',               '/home', 30),
+  ('tenant@relok.test', 'other',   'Great app. It would help to see how recently an owner replied.',                     '/chats', 70)
+) f(email, c, m, pg, h) JOIN public.users u ON u.email = f.email;
+
+-- Listings in every stage of the 30-day "still available?" cycle
+UPDATE public.properties SET last_confirmed_at = now() - interval '25 days', renew_reminded_at = now() - interval '1 day'
+ WHERE title LIKE 'Girls PG in Satell%' AND owner_id IN (SELECT id FROM public.users WHERE email LIKE '%@relok.test');                         -- reminded, pauses in 5 days
+UPDATE public.properties SET status = 'paused', last_confirmed_at = now() - interval '33 days', auto_paused_at = now() - interval '3 days'
+ WHERE title LIKE 'Premium studio near GIFT%' AND owner_id IN (SELECT id FROM public.users WHERE email LIKE '%@relok.test');                    -- paused automatically
+UPDATE public.properties SET status = 'paused', filled_at = now() - interval '4 days'
+ WHERE title LIKE 'Co-living for IT pro%' AND owner_id IN (SELECT id FROM public.users WHERE email LIKE '%@relok.test');                        -- rented
 COMMIT;
 SQL
 
@@ -370,9 +406,10 @@ Demo accounts (development only), sign in at http://localhost:3000/login
   tenant     nirav@relok.test         Nirav@Demo2026      no preferences yet ("No score")
   tenant     fresh@relok.test         Fresh@Demo2026      not onboarded: opens the wizard
   owner      owner@relok.test         Owner@Demo2026      3 listings, 4 residents, a pending request, services
-  owner      jignesh@relok.test       Jignesh@Demo2026    4 PG / hostel / flat listings, 3 residents
-  owner      kavita@relok.test        Kavita@Demo2026     Gandhinagar flat + co-living
-  owner      harsh@relok.test         Harsh@Demo2026      GIFT City studio, 1 paused, 1 deleted
+  owner      jignesh@relok.test       Jignesh@Demo2026    4 PG / hostel / flat listings, 3 residents; one asks to be confirmed
+  owner      kavita@relok.test        Kavita@Demo2026     Gandhinagar flat + co-living (marked rented)
+  owner      harsh@relok.test         Harsh@Demo2026      GIFT City studio (paused: not confirmed), 1 paused, 1 deleted
   owner      mehul@relok.test         Mehul@Demo2026      listing hidden by moderators
-  suspended  suspended@relok.test     Suspended@Demo2026  sign-in refused
+  suspended  suspended@relok.test     Suspended@Demo2026  sign-in refused; has an open appeal (Admin → Inbox)
+  moderator  moderator@relok.test     Moderator@Demo2026  Moderation page: reports, members, listings, inbox; no analytics
 TABLE

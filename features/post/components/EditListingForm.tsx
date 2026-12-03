@@ -31,6 +31,8 @@ interface Listing {
   availableFrom: string;
   address: string;
   status: string;
+  /** Paid listings: waiting for its payment, so it cannot be switched on here. */
+  needsPayment?: boolean;
   details: ListingDetails;
 }
 
@@ -212,10 +214,18 @@ export function EditListingForm({ listing, photos: initialPhotos }: { listing: L
         )}
 
         <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-line p-3 text-sm">
-          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-brand)]" />
+          <input type="checkbox" checked={active} disabled={!!listing.needsPayment} onChange={(e) => setActive(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-brand)]" />
           <span>
             <span className="font-medium text-ink">Show this listing in search</span>
-            <span className="block text-xs text-muted">Untick to pause it, for example while you are away.</span>
+            <span className="block text-xs text-muted">
+              {listing.needsPayment ? (
+                <>
+                  It is not live yet: it is waiting for its payment. <Link href="/places" className="text-brand hover:underline">Pay in My places</Link>.
+                </>
+              ) : (
+                'Untick to pause it, for example while you are away.'
+              )}
+            </span>
           </span>
         </label>
 

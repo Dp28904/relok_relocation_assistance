@@ -29,7 +29,10 @@ export const createProperty = defineAction(
   },
   async ({ amenities, ...listing }, { db }) => {
     const id = await new PropertiesRepository(db).create(listing, amenities)
-    return { id }
+    // With paid listings on, a second owner listing is saved but waits for its payment (set by the
+    // database, not by us). The screen needs to know, to show the payment step instead of "live".
+    const { data } = await db.from('properties').select('needs_payment').eq('id', id).maybeSingle()
+    return { id, needsPayment: data?.needs_payment ?? false }
   }
 )
 
@@ -50,6 +53,22 @@ export const updateProperty = defineAction(
   },
   async ({ id, changes }, { db, user }) =>
     new PropertiesRepository(db).update(id, user.id, changes)
+)
+
+/**
+ * The owner's two answers to "is it still available?":
+ *   renew  -> live again for another 30 days (also brings back a listing paused automatically or marked rented)
+ *   rented -> mark it as rented: paused, kept on record, shown to the owner as "Rented"
+ * A listing not confirmed for 30 days is paused by the daily job, after a reminder email.
+ * One database call; the SQL function checks that the listing is the caller's and not deleted.
+ */
+export const setListingLifecycle = defineAction(
+  { name: 'setListingLifecycle', input: z.object({ id: Id, action: z.enum(['renew', 'rented']) }) },
+  async ({ id, action }, { db }) => {
+    const { error } = await db.rpc('set_listing_lifecycle', { p_id: id, p_action: action })
+    if (error) throw error
+    return { id, action }
+  }
 )
 
 /** Soft delete. Returns NOT_FOUND (not success) if it isn't yours or is already deleted. */

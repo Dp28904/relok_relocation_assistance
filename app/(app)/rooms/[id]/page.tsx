@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Check, MapPin, ShieldCheck } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
-import { getViewerId } from '@/lib/viewer';
+import { getViewer, getViewerId } from '@/lib/viewer';
 import { PropertiesRepository } from '@/lib/repositories/properties.repository';
 import { Id } from '@/lib/validators/common';
 import { one } from '@/lib/mappers';
@@ -66,6 +66,8 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
     .map((i) => ({ url: i.url, category: i.category ?? null }));
   const amenities: string[] = (room.property_amenities ?? []).map((pa) => one(pa.amenities)?.name).filter((n): n is string => !!n);
   const isOwner = room.owner_id === viewerId;
+  // The app shell already loaded the viewer (cached), so this costs nothing. Owners came from My places.
+  const ownerView = isOwner && (await getViewer())?.role === 'owner';
   const ownerName: string = owner?.full_name ?? 'the owner';
   const postedBy = room.details?.postedBy;
   const postedByLabel = POSTED_BY.find((o) => o.key === postedBy)?.label;
@@ -95,14 +97,26 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
 
   return (
     <PageContainer>
-      <Link href="/home" className="inline-flex w-fit items-center gap-1.5 text-sm text-muted hover:text-ink">
-        <ArrowLeft className="size-4" aria-hidden /> Back to Explore
+      <Link href={ownerView ? '/places' : '/home'} className="inline-flex w-fit items-center gap-1.5 text-sm text-muted hover:text-ink">
+        <ArrowLeft className="size-4" aria-hidden /> {ownerView ? 'Back to My places' : 'Back to Explore'}
       </Link>
 
       {(room.status !== 'active' || room.moderation_hidden) && isOwner && (
-        <Badge tone="warn">
-          {room.moderation_hidden ? 'Hidden by Relok moderators' : `This listing is ${room.status}`} · only you can see it
-        </Badge>
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge tone="warn">
+            {room.moderation_hidden
+              ? 'Hidden by Relok moderators'
+              : room.needs_payment
+                ? 'Waiting for its payment: not live yet'
+                : `This listing is ${room.status}`}{' '}
+            · only you can see it
+          </Badge>
+          {room.needs_payment && !room.moderation_hidden && (
+            <Link href="/places" className="text-sm font-medium text-brand hover:underline">
+              Pay in My places
+            </Link>
+          )}
+        </div>
       )}
 
       <RoomGallery photos={gallery} title={room.title} />

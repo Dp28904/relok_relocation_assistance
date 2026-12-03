@@ -1,4 +1,5 @@
 import type { ListingDetails } from '@/lib/listing-options'
+import type { BillingConfig, PlacePayment } from '@/lib/billing'
 
 // Shapes returned by owner_overview() (migration 023). Phone, rent, deposit and notes are only ever
 // in this payload for the owner of the place: Row Level Security and the function itself guarantee it.
@@ -31,6 +32,23 @@ export interface OwnedPlace {
   locality: string | null
   status: 'active' | 'paused'
   hidden: boolean
+  /** Set when the owner marked the place as rented. */
+  filled_at: string | null
+  /** Set when the daily job paused it because it was not confirmed for 30 days. */
+  auto_paused_at: string | null
+  last_confirmed_at: string
+  /** Live, and a reminder has gone out that it will expire soon. */
+  reminded: boolean
+  /** An owner listing (billable when billing is on); false for "I live here" listings. */
+  billable: boolean
+  /** Waiting for its payment: a second listing, or the paid period ended. */
+  needs_payment: boolean
+  /** True once a payment for it was approved ("Paid until" instead of "Free until"). */
+  has_paid: boolean
+  /** End of the current period: last confirmation + 30 days. */
+  paid_until: string
+  /** Latest payment that is waiting, was sent, or was rejected. */
+  payment: PlacePayment | null
   rent: number
   deposit: number
   type: string
@@ -54,6 +72,11 @@ export interface OwnerOverview {
     rent_roll: number
     ending_soon: number
     lease_overdue: number
+    /** Places that need a tap: expiring soon, or paused automatically. */
+    needs_confirming: number
+    /** Places waiting for their payment. */
+    awaiting_payment: number
+    billing: BillingConfig
     saves: number
     enquiries: number
   }

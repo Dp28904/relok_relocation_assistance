@@ -1,4 +1,4 @@
-export type AdminTab = 'overview' | 'reports' | 'members' | 'listings';
+export type AdminTab = 'overview' | 'reports' | 'members' | 'listings' | 'payments' | 'inbox';
 
 /** Where a tile or card should take the admin, and which filter to open it with. */
 export type Preset = Record<string, string>;

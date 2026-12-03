@@ -67,3 +67,188 @@ export function newMessageEmail(opts: { to: string; fromName: string; excerpt: s
 </div>`,
   }
 }
+
+// ---------------------------------------------------------------------------
+// Emails about listings, requests, reports and appeals.
+// One shared layout; every piece of user text goes through escapeHtml.
+// ---------------------------------------------------------------------------
+
+interface Layout {
+  to: string
+  subject: string
+  /** Short paragraphs, plain text. Escaped for the HTML version. */
+  lines: string[]
+  button?: { label: string; href: string }
+  /** Shown under the button; "Turn these emails off" is added automatically unless `transactional` is set. */
+  footer?: string
+  /** True for mail the person needs whatever their settings (account decisions). */
+  transactional?: boolean
+}
+
+function layout(o: Layout): Email {
+  const settings = `${siteUrl()}/profile#notifications`
+  const foot = o.footer ?? (o.transactional ? 'You are getting this because of a request on your Relok account.' : 'You can turn these emails off in your profile settings.')
+  const text = [...o.lines, o.button ? `${o.button.label}: ${o.button.href}` : '', foot, o.transactional ? '' : `Turn these emails off: ${settings}`]
+    .filter(Boolean)
+    .join('\n\n')
+  const html = `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;color:#0f172a">
+${o.lines.map((l) => `  <p style="font-size:15px;line-height:1.5">${escapeHtml(l)}</p>`).join('\n')}
+${o.button ? `  <p><a href="${escapeHtml(o.button.href)}" style="display:inline-block;padding:10px 18px;background:#128a4e;color:#fff;border-radius:8px;text-decoration:none">${escapeHtml(o.button.label)}</a></p>` : ''}
+  <p style="color:#64748b;font-size:12px">${escapeHtml(foot)}${o.transactional ? '' : ` <a href="${escapeHtml(settings)}" style="color:#64748b">Turn these emails off</a>.`}</p>
+</div>`
+  return { to: o.to, subject: o.subject, text, html }
+}
+
+/** To the owner: someone says they live at one of their places. */
+export function residencyRequestEmail(opts: { to: string; personName: string; listingTitle: string }): Email {
+  return layout({
+    to: opts.to,
+    subject: `${opts.personName} says they live at ${opts.listingTitle}`,
+    lines: [
+      `${opts.personName} sent a request on Relok saying they live at "${opts.listingTitle}".`,
+      'Confirm it if it is right. Once you do, they decide whether to be shown on the listing. Decline it if you do not recognise them.',
+    ],
+    button: { label: 'Review the request', href: `${siteUrl()}/places` },
+  })
+}
+
+/** To the member: the owner confirmed their request. */
+export function residencyConfirmedEmail(opts: { to: string; listingTitle: string }): Email {
+  return layout({
+    to: opts.to,
+    subject: `Confirmed: you live at ${opts.listingTitle}`,
+    lines: [
+      `The owner confirmed that you live at "${opts.listingTitle}".`,
+      'You choose whether your first name and job are shown to people looking at the place. It is off until you agree.',
+    ],
+    button: { label: 'Choose what is shown', href: `${siteUrl()}/profile#living` },
+  })
+}
+
+/** To the owner, a week before a listing is paused for not being confirmed. */
+export function listingReminderEmail(opts: { to: string; listingTitle: string; listingId: string; days: number; pricePaise?: number }): Email {
+  const fee = opts.pricePaise ? rupees(opts.pricePaise) : null
+  return layout({
+    to: opts.to,
+    subject: fee ? `"${opts.listingTitle}" ends in ${opts.days} days` : `Is "${opts.listingTitle}" still available?`,
+    lines: fee
+      ? [
+          `Your listing "${opts.listingTitle}" ends in about ${opts.days} days and will then be paused.`,
+          `To keep it live for another 30 days, renew it for ${fee} from My places. If it is already rented, you can mark it as rented instead.`,
+        ]
+      : [
+          `Your listing "${opts.listingTitle}" will be paused in about ${opts.days} days unless you confirm it is still available.`,
+          'Out-of-date listings waste everyone\'s time, so we hide them. One tap keeps yours live for another 30 days.',
+        ],
+    button: fee
+      ? { label: 'Renew in My places', href: `${siteUrl()}/places` }
+      : { label: 'Yes, still available', href: `${siteUrl()}/rooms/${encodeURIComponent(opts.listingId)}` },
+  })
+}
+
+/** To the owner, when the listing has just been paused automatically. */
+export function listingPausedEmail(opts: { to: string; listingTitle: string; listingId: string; pricePaise?: number }): Email {
+  const fee = opts.pricePaise ? rupees(opts.pricePaise) : null
+  return layout({
+    to: opts.to,
+    subject: `"${opts.listingTitle}" was paused`,
+    lines: fee
+      ? [
+          `"${opts.listingTitle}" was paused because its 30 days ended. People can no longer find it.`,
+          `Renew it for ${fee} from My places and it goes live again for another 30 days. If it is rented, you can mark it as rented.`,
+        ]
+      : [
+          `We paused "${opts.listingTitle}" because it was not confirmed for 30 days. People can no longer find it.`,
+          'If it is still available, renew it and it goes live again straight away. If it is rented, you can mark it as rented.',
+        ],
+    button: fee
+      ? { label: 'Renew in My places', href: `${siteUrl()}/places` }
+      : { label: 'Renew the listing', href: `${siteUrl()}/rooms/${encodeURIComponent(opts.listingId)}` },
+  })
+}
+
+/** To the person who filed a report, once it is closed. The reported person is never named. */
+export function reportOutcomeEmail(opts: { to: string; about: 'listing' | 'person'; outcome: 'resolved' | 'dismissed'; note?: string | null }): Email {
+  const acted = opts.outcome === 'resolved'
+  return layout({
+    to: opts.to,
+    subject: acted ? 'We acted on your report' : 'We reviewed your report',
+    lines: [
+      acted
+        ? `Thank you for reporting a ${opts.about}. We reviewed it and took action.`
+        : `Thank you for reporting a ${opts.about}. We reviewed it and did not find enough to act on this time.`,
+      ...(opts.note ? [`Note from our team: ${opts.note}`] : []),
+      acted
+        ? 'For privacy we cannot share what exactly was done.'
+        : 'If something new happens, please report again with more detail. Every report is read.',
+    ],
+    button: { label: 'Safety centre', href: `${siteUrl()}/safety` },
+  })
+}
+
+/** To someone who appealed a suspension. Sent whatever the notification settings, because they cannot sign in to see it. */
+export function appealDecisionEmail(opts: { to: string; granted: boolean; note?: string | null }): Email {
+  return layout({
+    to: opts.to,
+    transactional: true,
+    subject: opts.granted ? 'Your Relok account is restored' : 'About your appeal',
+    lines: opts.granted
+      ? ['We reviewed your appeal and restored your account. You can sign in again.', ...(opts.note ? [`Note from our team: ${opts.note}`] : [])]
+      : [
+          'We reviewed your appeal and the suspension stays in place.',
+          ...(opts.note ? [`Note from our team: ${opts.note}`] : []),
+          'If you have new information, you can appeal again from the sign-in page.',
+        ],
+    button: opts.granted ? { label: 'Sign in', href: `${siteUrl()}/login` } : undefined,
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Paid listings. None of these is a tax invoice.
+// ---------------------------------------------------------------------------
+
+const rupees = (paise: number) => `₹${paise % 100 === 0 ? paise / 100 : (paise / 100).toFixed(2)}`
+const longDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })
+
+/** To the owner, right after they send their UTR. */
+export function paymentReceivedEmail(opts: { to: string; listingTitle: string; reference: string; amountPaise: number }): Email {
+  return layout({
+    to: opts.to,
+    transactional: true,
+    subject: `We have your payment details for "${opts.listingTitle}"`,
+    lines: [
+      `Thank you. We received the UPI reference for your ${rupees(opts.amountPaise)} payment (${opts.reference}) for "${opts.listingTitle}".`,
+      'We check it against our bank account and make the listing live as soon as it matches, usually within a day. You will get another email then.',
+    ],
+    button: { label: 'See my places', href: `${siteUrl()}/places` },
+  })
+}
+
+/** To the owner, when the payment is confirmed and the listing is live. */
+export function paymentApprovedEmail(opts: { to: string; listingTitle: string; listingId: string; reference: string; amountPaise: number; validUntil: string }): Email {
+  return layout({
+    to: opts.to,
+    transactional: true,
+    subject: `"${opts.listingTitle}" is live`,
+    lines: [
+      `We confirmed your ${rupees(opts.amountPaise)} payment (${opts.reference}). "${opts.listingTitle}" is live until ${longDate(opts.validUntil)}.`,
+      'We will remind you a week before it ends, so renewing is easy. Keep this email as your payment record.',
+    ],
+    button: { label: 'View my listing', href: `${siteUrl()}/rooms/${encodeURIComponent(opts.listingId)}` },
+  })
+}
+
+/** To the owner, when we could not match the payment. */
+export function paymentRejectedEmail(opts: { to: string; listingTitle: string; reference: string; note?: string | null }): Email {
+  return layout({
+    to: opts.to,
+    transactional: true,
+    subject: `We could not confirm your payment for "${opts.listingTitle}"`,
+    lines: [
+      `We could not match payment ${opts.reference} for "${opts.listingTitle}" in our bank account, so the listing is not live yet.`,
+      ...(opts.note ? [`Note from our team: ${opts.note}`] : []),
+      'If you have paid, open My places and send the 12-digit UTR again. If something looks wrong, reply to this email.',
+    ],
+    button: { label: 'Open My places', href: `${siteUrl()}/places` },
+  })
+}

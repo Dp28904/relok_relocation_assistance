@@ -3,7 +3,7 @@
 // RLS (is_admin()) lets admins read every row.
 import type { Database } from '@/lib/types/database'
 import type { Embedded } from '@/lib/types/rows'
-import type { AdminDashboard, AdminListing, AdminMember, MemberKind } from '@/lib/types/admin'
+import type { AdminDashboard, AdminListing, AdminMember, MemberFilter, MemberKind } from '@/lib/types/admin'
 import { BaseRepository, unwrap } from './base'
 
 type ReportStatusDb = Database['public']['Enums']['report_status']
@@ -153,7 +153,7 @@ export class AdminRepository extends BaseRepository {
 
   /** Members grouped by type and status, newest first (SQL function admin_list_users). limit + 1 rows for paging. */
   async members(
-    kind: 'all' | MemberKind,
+    kind: MemberFilter,
     status: 'all' | 'active' | 'suspended',
     search: string | undefined,
     limit: number,
@@ -177,6 +177,7 @@ export class AdminRepository extends BaseRepository {
       role: r.role,
       kind: r.kind as MemberKind,
       isActive: r.is_active,
+      isModerator: r.is_moderator,
       createdAt: r.created_at,
       onboarded: r.onboarded,
       listings: Number(r.listings),
@@ -186,7 +187,7 @@ export class AdminRepository extends BaseRepository {
 
   /** Listings by state, newest first (SQL function admin_list_listings). limit + 1 rows for paging. */
   async listings(
-    status: 'all' | 'live' | 'paused' | 'deleted' | 'hidden',
+    status: 'all' | 'live' | 'paused' | 'rented' | 'expired' | 'deleted' | 'hidden',
     search: string | undefined,
     limit: number,
     offset: number
@@ -216,6 +217,9 @@ export class AdminRepository extends BaseRepository {
       photos: Number(r.photos),
       saves: Number(r.saves),
       openReports: Number(r.open_reports),
+      filledAt: r.filled_at,
+      autoPausedAt: r.auto_paused_at,
+      lastConfirmedAt: r.last_confirmed_at,
     }))
   }
 }

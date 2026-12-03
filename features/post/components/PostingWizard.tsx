@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/Button';
 import { BasicsStep, DetailsStep, LocationStep, PlaceStep, PreferencesStep } from './Steps';
 import { PhotoStep } from './PhotoStep';
 import { PublishedView, ReviewStep } from './ReviewStep';
+import { getMyBilling } from '@/actions/billing.actions';
+import { useServerData } from '@/hooks/useServerData';
 
 const STEPS: { id: Exclude<Step, 'published'>; title: string; hint: string }[] = [
   { id: 1, title: 'Basics', hint: 'What it is, rent and dates' },
@@ -24,14 +26,16 @@ const STEPS: { id: Exclude<Step, 'published'>; title: string; hint: string }[] =
  * Post a room. Only the monthly rent and the area are required; everything
  * else is optional and free-form. Photos have no limit.
  */
-export function PostingWizard({ postedBy }: { postedBy?: 'owner' | 'tenant' }) {
-  const w = usePostingWizard(postedBy ? { postedBy } : {});
+export function PostingWizard({ postedBy, userId }: { postedBy?: 'owner' | 'tenant'; userId?: string }) {
+  const w = usePostingWizard(postedBy ? { postedBy } : {}, userId);
   const { step, form, update } = w;
+  // Fees for owner listings (null until loaded; billing stays invisible while it is switched off).
+  const billingData = useServerData(() => getMyBilling(), []).data;
 
   if (step === 'published') {
     return (
       <div className="rounded-xl border border-line bg-white">
-        <PublishedView listingId={w.listingId} photoCount={form.photos.filter((p) => p.url).length} onAnother={w.reset} />
+        <PublishedView listingId={w.listingId} photoCount={form.photos.filter((p) => p.url).length} onAnother={w.reset} needsPayment={w.needsPayment} billing={billingData} />
       </div>
     );
   }
@@ -49,6 +53,18 @@ export function PostingWizard({ postedBy }: { postedBy?: 'owner' | 'tenant' }) {
         title="Post a room"
         description="Only the rent and the area are required. Write everything else however you like, and add as many photos as you want."
       />
+
+      {w.pendingDraft && (
+        <div role="status" className="mb-5 flex flex-col gap-3 rounded-xl border border-line bg-white p-4 sm:flex-row sm:items-center">
+          <p className="flex-1 text-sm text-body">
+            <strong className="text-ink">You have an unfinished listing.</strong> Saved {new Date(w.pendingDraft.savedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}. Photos are not saved, so you will add them again.
+          </p>
+          <div className="flex gap-2">
+            <Button variant="secondary" size="sm" fullWidth={false} onClick={w.discardDraft}>Start fresh</Button>
+            <Button size="sm" fullWidth={false} onClick={w.restoreDraft}>Continue where I left off</Button>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
         <nav aria-label="Steps" className="lg:sticky lg:top-6 lg:self-start">
@@ -107,6 +123,7 @@ export function PostingWizard({ postedBy }: { postedBy?: 'owner' | 'tenant' }) {
               error={w.error}
               progress={w.progress}
               listingId={w.listingId}
+              billing={billingData}
             />
           )}
 

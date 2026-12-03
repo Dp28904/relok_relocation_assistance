@@ -2,9 +2,12 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Building2, CalendarClock, Eye, Heart, MessageSquare, Pencil, Phone, Plus, UserPlus, Wallet } from 'lucide-react';
+import { Building2, CalendarCheck, CalendarClock, Eye, Heart, KeyRound, MessageSquare, Pencil, Phone, Plus, UserPlus, Wallet } from 'lucide-react';
 import { getMyPlaces, setResidentStatus } from '@/actions/residents.actions';
-import { updateProperty } from '@/actions/property.actions';
+import { setListingLifecycle, updateProperty } from '@/actions/property.actions';
+import { freshnessOf } from '@/lib/listing-freshness';
+import { formatRupees } from '@/lib/billing';
+import { PaymentPanel } from '@/features/billing/PaymentPanel';
 import { useServerData } from '@/hooks/useServerData';
 import { PageHeader } from '@/components/layout/PageContainer';
 import { Badge } from '@/components/ui/Badge';
@@ -46,9 +49,24 @@ export function PlacesView() {
   const [confirm, setConfirm] = useState<{ resident: PlaceResident; kind: 'remove' | 'decline' } | null>(null);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
+  /** The place whose payment panel is open. */
+  const [payFor, setPayFor] = useState<string | null>(null);
 
   const data = overview.data;
   const s = data?.summary;
+  const billing = s?.billing;
+  /** Fees apply (switched on) to this place: an owner listing. */
+  const feeApplies = (p: OwnedPlace) => !!billing?.enabled && p.billable;
+  const unpaidCount = data?.places.filter((p) => feeApplies(p) && p.needs_payment).length ?? 0;
+  // Free "still available?" confirmations: only places the fee does not apply to.
+  const confirmCount =
+    data?.places.filter((p) => !feeApplies(p) && ((p.status === 'active' && p.reminded) || (p.status === 'paused' && p.auto_paused_at && !p.filled_at))).length ?? 0;
+
+  /** A refusal because of payment opens the payment panel instead of just showing an error. */
+  const failed = (p: OwnedPlace, message: string) => {
+    if (/payment/i.test(message)) setPayFor(p.id);
+    else setError(message);
+  };
 
   const act = async (id: string, status: 'active' | 'ended' | 'delete') => {
     setBusyId(id);
@@ -64,7 +82,16 @@ export function PlacesView() {
     setError('');
     const res = await updateProperty({ id: p.id, changes: { status: p.status === 'active' ? 'paused' : 'active' } });
     setBusyId('');
-    if (!res.success) setError(res.error);
+    if (!res.success) failed(p, res.error);
+    else overview.reload();
+  };
+
+  const lifecycle = async (p: OwnedPlace, action: 'renew' | 'rented') => {
+    setBusyId(p.id);
+    setError('');
+    const res = await setListingLifecycle({ id: p.id, action });
+    setBusyId('');
+    if (!res.success) failed(p, res.error);
     else overview.reload();
   };
 
@@ -98,6 +125,24 @@ export function PlacesView() {
             <Stat icon={CalendarClock} label="Agreements ending" value={s!.ending_soon + s!.lease_overdue} alert={s!.ending_soon + s!.lease_overdue > 0} hint="within 60 days or already over" />
           </dl>
 
+          {billing?.enabled && (
+            <p className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-body">
+              Your first listing is free for {billing.period_days} days. Keeping a listing live after that, and every further listing, costs {formatRupees(billing.price_paise)} for each {billing.period_days} days, paid by UPI.
+            </p>
+          )}
+
+          {unpaidCount > 0 && billing && (
+            <div className="rounded-xl border border-amber-200 bg-warn-soft px-4 py-3 text-sm text-ink">
+              <strong>{unpaidCount} {unpaidCount === 1 ? 'place is' : 'places are'} waiting for payment.</strong> {unpaidCount === 1 ? 'It goes' : 'They go'} live for {billing.period_days} days once your {formatRupees(billing.price_paise)} payment is confirmed. Tap &ldquo;Pay {formatRupees(billing.price_paise)}&rdquo; below.
+            </div>
+          )}
+
+          {confirmCount > 0 && (
+            <div className="rounded-xl border border-amber-200 bg-warn-soft px-4 py-3 text-sm text-ink">
+              <strong>{confirmCount} {confirmCount === 1 ? 'place needs' : 'places need'} a quick confirmation.</strong> Listings that are not confirmed for 30 days are paused, so people only see places that are really available. Tap &ldquo;Still available&rdquo; below.
+            </div>
+          )}
+
           {s!.pending > 0 && (
             <div className="rounded-xl border border-amber-200 bg-warn-soft px-4 py-3 text-sm text-ink">
               <strong>{s!.pending} {s!.pending === 1 ? 'person says' : 'people say'} they live in your places.</strong> Confirm or decline below, so the record is accurate.
@@ -106,6 +151,9 @@ export function PlacesView() {
 
           <div className="space-y-6">
             {data.places.map((p) => {
+              const fee = feeApplies(p);
+              const fresh = freshnessOf({ status: p.status, filledAt: p.filled_at, autoPausedAt: p.auto_paused_at, lastConfirmedAt: p.last_confirmed_at, needsPayment: fee && p.needs_payment });
+              const showPay = !!billing && (payFor === p.id || (fee && p.needs_payment && !!p.payment && ['pending', 'submitted', 'rejected'].includes(p.payment.status)));
               const active = p.residents.filter((r) => r.status === 'active');
               const pending = p.residents.filter((r) => r.status === 'pending');
               const past = p.residents.filter((r) => r.status === 'ended');
@@ -118,7 +166,9 @@ export function PlacesView() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        {p.hidden ? <Badge tone="danger">Hidden by Relok</Badge> : p.status === 'active' ? <Badge tone="brand">Live</Badge> : <Badge tone="warn">Paused</Badge>}
+                        {p.hidden ? <Badge tone="danger">Hidden by Relok</Badge> : fresh.state === 'live' ? <Badge tone="brand">Live</Badge> : fresh.state === 'unpaid' ? <Badge tone="warn">Awaiting payment</Badge> : fresh.state === 'rented' ? <Badge>Rented</Badge> : fresh.state === 'expired' ? <Badge tone="warn">Paused: not confirmed</Badge> : <Badge tone="warn">Paused</Badge>}
+                        {fee && fresh.state === 'live' && <Badge>{p.has_paid ? 'Paid until' : 'Free until'} {shortDate(p.paid_until)}</Badge>}
+                        {fresh.state === 'live' && fresh.expiringSoon && <Badge tone="warn">{fee ? 'Ends' : 'Pauses'} in {fresh.daysLeft} {fresh.daysLeft === 1 ? 'day' : 'days'}</Badge>}
                         <Badge>{TYPE[p.type] ?? p.type}</Badge>
                         <span className="text-sm font-semibold text-ink">{rupees(p.rent)}<span className="font-normal text-muted"> /month</span></span>
                       </div>
@@ -145,11 +195,39 @@ export function PlacesView() {
                     <div className="flex shrink-0 flex-row flex-wrap gap-2 sm:w-36 sm:flex-col">
                       <ButtonLink href={`/rooms/${p.id}`} variant="secondary" size="sm" fullWidth>View listing</ButtonLink>
                       <ButtonLink href={`/rooms/${p.id}/edit`} variant="secondary" size="sm" fullWidth icon={<Pencil className="size-3.5" aria-hidden />}>Edit</ButtonLink>
-                      <Button variant="secondary" size="sm" fullWidth isLoading={busyId === p.id} onClick={() => toggleListing(p)}>
-                        {p.status === 'active' ? 'Pause listing' : 'Resume listing'}
-                      </Button>
+                      {fresh.state === 'unpaid' && billing && (
+                        <Button size="sm" fullWidth onClick={() => setPayFor(showPay ? null : p.id)} icon={<Wallet className="size-3.5" aria-hidden />}>
+                          Pay {formatRupees(billing.price_paise)}
+                        </Button>
+                      )}
+                      {fee && billing && fresh.state === 'live' && fresh.expiringSoon && (
+                        <Button size="sm" fullWidth onClick={() => setPayFor(showPay ? null : p.id)} icon={<CalendarCheck className="size-3.5" aria-hidden />}>
+                          Renew for {formatRupees(billing.price_paise)}
+                        </Button>
+                      )}
+                      {(fresh.state === 'expired' || fresh.state === 'rented' || (!fee && fresh.state === 'live' && fresh.expiringSoon)) && (
+                        <Button size="sm" fullWidth isLoading={busyId === p.id} onClick={() => lifecycle(p, 'renew')} icon={<CalendarCheck className="size-3.5" aria-hidden />}>
+                          {fresh.state === 'live' ? 'Still available' : fresh.state === 'rented' ? 'Available again' : 'Renew listing'}
+                        </Button>
+                      )}
+                      {fresh.state === 'live' && (
+                        <Button variant="secondary" size="sm" fullWidth isLoading={busyId === p.id} onClick={() => lifecycle(p, 'rented')} icon={<KeyRound className="size-3.5" aria-hidden />}>
+                          Mark as rented
+                        </Button>
+                      )}
+                      {(fresh.state === 'live' || fresh.state === 'paused') && (
+                        <Button variant="secondary" size="sm" fullWidth isLoading={busyId === p.id} onClick={() => toggleListing(p)}>
+                          {p.status === 'active' ? 'Pause listing' : 'Resume listing'}
+                        </Button>
+                      )}
                     </div>
                   </div>
+
+                  {showPay && billing && (
+                    <div className="border-t border-line bg-canvas/50 px-4 py-4">
+                      <PaymentPanel key={`${p.id}-${p.payment?.id ?? 'new'}-${p.payment?.status ?? ''}`} propertyId={p.id} billing={billing} payment={p.payment} onChanged={overview.reload} />
+                    </div>
+                  )}
 
                   {/* ------------------------------------------------------------ people living here */}
                   <div className="border-t border-line bg-canvas/50 px-4 py-4">

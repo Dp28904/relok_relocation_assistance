@@ -2,7 +2,7 @@
 
 How sign-in, sign-up, site access and every API endpoint are protected; what was found missing and fixed in the 2 December 2026 review; and the Supabase settings that **must** be turned on before launch.
 
-Code and database rules are verified by `supabase/tests/run.sh` (139 checks) and by the unit tests (`npm test`, 85 tests); both run in CI. The Supabase dashboard settings in §5 cannot be checked from the repo. Until they are on, part of this protection is missing.
+Code and database rules are verified by `supabase/tests/run.sh` (286 checks) and by the unit tests (`npm test`, 153 tests); both run in CI. The Supabase dashboard settings in §5 cannot be checked from the repo. Until they are on, part of this protection is missing.
 
 ---
 
@@ -142,7 +142,7 @@ These can't be set from code. Without them, the direct-API path (§1) is weaker 
 - [ ] **Site URL** = production URL. **Redirect URLs**: only `https://<your-domain>/**` (and `http://localhost:3000/**` in the dev project). No wildcard domains.
 
 **Database**
-- [ ] Apply **every** migration in `supabase/migrations`, in order (001 → 023).
+- [ ] Apply **every** migration in `supabase/migrations`, in order (001 → 025).
 - [ ] **Realtime** enabled for the project (migration 020 adds `messages` to the publication).
 - [ ] After deploying, set the webhook (see DEPLOYMENT.md §4): `insert into private.app_settings …`.
 - [ ] **Network restrictions**: restrict direct Postgres connections to your IPs (the app uses the HTTP API, not direct connections).
@@ -180,12 +180,21 @@ In production the app refuses to start (`lib/env.ts`, run from `instrumentation.
 - CI running audit, types, lint, unit and database tests.
 - Env validation, health endpoint, Sentry with no personal data.
 - Terms, Privacy and consent at sign-up (18+). **These are drafts and need a lawyer's review.**
+- **Two-step verification for every admin and moderator** (TOTP). Enforced by the page, by `defineAction`, and by the database (`is_admin()` / `is_staff()` need an `aal2` session), because the anon key is public and a stolen admin password could otherwise call the admin SQL functions directly. Tested with a real authenticator code and with a simulated stolen-password client (§9).
+- **Moderator role** with narrower rights than an admin and no direct table access: their actions run through the service client after the guard has verified staff status and two-step verification.
+- **Suspended members cannot chat or send feedback** even with an unexpired token (the message policy now checks `is_user_active`).
+- **Appeals** for suspended people, public but non-enumerating: the same answer whether or not the email exists, rate-limited per IP and per email, one open appeal per person.
+- **CSV exports** (admins only, logged, capped, no phone numbers or dates of birth) with spreadsheet-formula neutralising.
+- Report outcomes and listing reminders are emails that never include internal notes or the name of the reported person.
+- The daily job endpoint is protected by a constant-time secret check and its SQL function is callable only with the service key.
+- **Paid listings are enforced in the database, not the app.** The browser talks to Postgres directly, so an owner could insert a row, PATCH `status` back to `active`, call `restore_property` or `set_listing_lifecycle('renew')`. Triggers on `properties` (migration 025) set the server-owned columns on every insert whatever the client sent, refuse to make a billable listing live without an approved payment or time already paid for, freeze who posted a listing, and stop pause-then-resume from restarting the clock. Payments can only be written by `SECURITY DEFINER` functions; approval is admin-only (not moderators), needs two-step verification, locks the row so two admins cannot both count it, and is checked against the bank by UTR and exact amount. The owner's UTR is user-typed, so **it is never trusted on its own**: the admin matches it in the bank, and the same UTR cannot pay for two listings. Direct-API attacks are tested in `payments_test.sql` and, with a real owner login, in the browser run.
 
 ## 8. Still recommended (not implemented)
 
 | Item | Why |
 |---|---|
-| **MFA (TOTP) for admin accounts** | Admin accounts can see every report and soon suspend users. Supabase supports TOTP; enforce `aal2` in `isAdmin` once there is an enrolment screen. |
+| **Recovery codes for admin two-step verification** | Today a lost phone means another admin (or the SQL editor) clears the factor. Supabase has no built-in recovery codes; a second enrolled factor per admin is the practical fix. |
+| **Automatic payment confirmation** | Payments are matched by a person (or a bank-statement import). A gateway or a bank API would confirm them without anyone looking. `lib/billing.ts` keeps the swap contained. |
 | **Edge firewall** (Vercel Firewall or Cloudflare) | Bot management, per-IP rate rules on page loads and search endpoints, DDoS absorption. |
 | **Audit log for sign-in events** | Admin actions are now logged. Password changes and sign-ins are only in Supabase's Auth logs. |
 | **Exact listing locations** | Signed-in users can still read each listing's exact address and coordinates. Consider storing an approximate location for display and revealing the exact one only after the owner replies. |
@@ -204,6 +213,8 @@ npm run build
 npm run smoke -- https://your-domain   # after every deploy
 ```
 
-The security test tries attacks directly against the database as an anonymous visitor, a normal user and a listing owner: reading profiles, listings, users and messages anonymously; reading phone numbers; hijacking profiles; creating admin rows; editing someone else's message; creating conversations directly; filing pre-resolved reports; calling the rate limiter or token hook to lock out or forge users; transferring or backdating listings; tracking-pixel photo URLs; oversized fields and `javascript:` URLs; message and listing floods. It also checks the lockout counter, the token hook and hostile signup metadata.
+The security test tries attacks directly against the database as an anonymous visitor, a normal user and a listing owner: reading profiles, listings, users and messages anonymously; reading phone numbers; hijacking profiles; creating admin rows; editing someone else's message; creating conversations directly; filing pre-resolved reports; calling the rate limiter or token hook to lock out or forge users; transferring or backdating listings; tracking-pixel photo URLs; oversized fields and `javascript:` URLs; message and listing floods. It also checks the lockout counter, the token hook and hostile signup metadata. `launch_test.sql` adds: a password-only admin refused by every admin function, the report queue and the API; the same admin accepted at `aal2`; a moderator who can work reports but not see analytics or the audit log, and who cannot promote anyone; a member who cannot make themselves a moderator; the listing owner-only lifecycle and the daily job being callable only with the service key; appeals and feedback privacy and limits; a suspended member unable to chat; and a deleted listing releasing the people who lived there.
+
+**Browser-level checks run against a real Supabase project** (scripts are kept outside the repository): the full two-step flow with a code computed the way an authenticator app does, a wrong code refused, a fresh sign-in asking for the code again, and a client holding only the stolen password refused by `admin_dashboard()`, `admin_list_users()`, the reports table and the audit log through the public API.
 
 **Not verified here:** behaviour against a live Supabase project (Auth error codes, CAPTCHA, hook wiring, `amr` values for recovery sessions) and the headers in a deployed environment. After deploying to staging, check the headers with https://securityheaders.com and walk through sign-up, wrong-password lockout, reset and change-password once.

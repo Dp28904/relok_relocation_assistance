@@ -40,6 +40,7 @@ export default async function EditRoomPage({ params }: { params: Promise<{ id: s
           availableFrom: room.available_from,
           address: room.address,
           status: room.status,
+          needsPayment: room.needs_payment,
           details: room.details ?? {},
         }}
         photos={photos}

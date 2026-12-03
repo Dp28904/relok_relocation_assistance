@@ -67,6 +67,55 @@ export type Database = {
         };
         Relationships: [];
       };
+      appeals: {
+        Row: {
+          created_at: string;
+          decided_at: string | null;
+          decided_by: string | null;
+          decision_note: string | null;
+          id: string;
+          message: string;
+          status: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          id?: string;
+          message: string;
+          status?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          id?: string;
+          message?: string;
+          status?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "appeals_decided_by_fkey";
+            columns: ["decided_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appeals_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       blocks: {
         Row: {
           blocked_id: string;
@@ -217,6 +266,45 @@ export type Database = {
           },
         ];
       };
+      feedback: {
+        Row: {
+          category: string;
+          created_at: string;
+          id: string;
+          message: string;
+          page: string | null;
+          status: string;
+          user_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          category: string;
+          created_at?: string;
+          id?: string;
+          message: string;
+          page?: string | null;
+          status?: string;
+          user_id?: string | null;
+        };
+        Update: {
+          category?: string;
+          created_at?: string;
+          id?: string;
+          message?: string;
+          page?: string | null;
+          status?: string;
+          user_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "feedback_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       house_rules: {
         Row: {
           additional_rules: Json | null;
@@ -317,6 +405,74 @@ export type Database = {
           },
         ];
       };
+      listing_payments: {
+        Row: {
+          amount_paise: number;
+          created_at: string;
+          decided_at: string | null;
+          decided_by: string | null;
+          decision_note: string | null;
+          id: string;
+          owner_id: string | null;
+          property_id: string | null;
+          reference: string;
+          status: string;
+          submitted_at: string | null;
+          utr: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_paise: number;
+          created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          id?: string;
+          owner_id?: string | null;
+          property_id?: string | null;
+          reference: string;
+          status?: string;
+          submitted_at?: string | null;
+          utr?: string | null;
+        };
+        Update: {
+          amount_paise?: number;
+          created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          id?: string;
+          owner_id?: string | null;
+          property_id?: string | null;
+          reference?: string;
+          status?: string;
+          submitted_at?: string | null;
+          utr?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "listing_payments_decided_by_fkey";
+            columns: ["decided_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "listing_payments_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "listing_payments_property_id_fkey";
+            columns: ["property_id"];
+            isOneToOne: false;
+            referencedRelation: "properties";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       messages: {
         Row: {
           content: string;
@@ -363,17 +519,20 @@ export type Database = {
       notification_settings: {
         Row: {
           email_messages: boolean;
+          email_updates: boolean;
           updated_at: string;
           user_id: string;
         };
         ComputedFields: never;
         Insert: {
           email_messages?: boolean;
+          email_updates?: boolean;
           updated_at?: string;
           user_id: string;
         };
         Update: {
           email_messages?: boolean;
+          email_updates?: boolean;
           updated_at?: string;
           user_id?: string;
         };
@@ -450,6 +609,7 @@ export type Database = {
       properties: {
         Row: {
           address: string;
+          auto_paused_at: string | null;
           available_from: string;
           balcony: boolean;
           bathrooms: number;
@@ -459,10 +619,12 @@ export type Database = {
           deleted_at: string | null;
           description: string;
           details: NonNullable<Json>;
+          filled_at: string | null;
           food_preference: Database["public"]["Enums"]["food_preference"];
           furnished: Database["public"]["Enums"]["furnished_status"];
           gender_preference: Database["public"]["Enums"]["gender_preference"];
           id: string;
+          last_confirmed_at: string;
           latitude: number | null;
           locality: string | null;
           longitude: number | null;
@@ -470,10 +632,13 @@ export type Database = {
           moderation_hidden: boolean;
           moderation_note: string | null;
           monthly_rent: number;
+          needs_payment: boolean;
           owner_id: string;
           parking: boolean;
           pets_allowed: boolean;
+          posted_kind: string;
           property_type: Database["public"]["Enums"]["property_type"];
+          renew_reminded_at: string | null;
           security_deposit: number;
           size_sqft: number | null;
           smoking_allowed: boolean;
@@ -484,6 +649,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           address: string;
+          auto_paused_at?: string | null;
           available_from: string;
           balcony?: boolean;
           bathrooms: number;
@@ -493,10 +659,12 @@ export type Database = {
           deleted_at?: string | null;
           description: string;
           details?: NonNullable<Json>;
+          filled_at?: string | null;
           food_preference: Database["public"]["Enums"]["food_preference"];
           furnished: Database["public"]["Enums"]["furnished_status"];
           gender_preference: Database["public"]["Enums"]["gender_preference"];
           id?: string;
+          last_confirmed_at?: string;
           latitude?: number | null;
           locality?: string | null;
           longitude?: number | null;
@@ -504,10 +672,13 @@ export type Database = {
           moderation_hidden?: boolean;
           moderation_note?: string | null;
           monthly_rent: number;
+          needs_payment?: boolean;
           owner_id: string;
           parking?: boolean;
           pets_allowed?: boolean;
+          posted_kind?: string;
           property_type: Database["public"]["Enums"]["property_type"];
+          renew_reminded_at?: string | null;
           security_deposit: number;
           size_sqft?: number | null;
           smoking_allowed?: boolean;
@@ -517,6 +688,7 @@ export type Database = {
         };
         Update: {
           address?: string;
+          auto_paused_at?: string | null;
           available_from?: string;
           balcony?: boolean;
           bathrooms?: number;
@@ -526,10 +698,12 @@ export type Database = {
           deleted_at?: string | null;
           description?: string;
           details?: NonNullable<Json>;
+          filled_at?: string | null;
           food_preference?: Database["public"]["Enums"]["food_preference"];
           furnished?: Database["public"]["Enums"]["furnished_status"];
           gender_preference?: Database["public"]["Enums"]["gender_preference"];
           id?: string;
+          last_confirmed_at?: string;
           latitude?: number | null;
           locality?: string | null;
           longitude?: number | null;
@@ -537,10 +711,13 @@ export type Database = {
           moderation_hidden?: boolean;
           moderation_note?: string | null;
           monthly_rent?: number;
+          needs_payment?: boolean;
           owner_id?: string;
           parking?: boolean;
           pets_allowed?: boolean;
+          posted_kind?: string;
           property_type?: Database["public"]["Enums"]["property_type"];
+          renew_reminded_at?: string | null;
           security_deposit?: number;
           size_sqft?: number | null;
           smoking_allowed?: boolean;
@@ -723,10 +900,12 @@ export type Database = {
           moderator_notes: string | null;
           reason: Database["public"]["Enums"]["report_reason"];
           reporter_id: string;
+          reporter_notified_at: string | null;
           resolved_at: string | null;
           status: Database["public"]["Enums"]["report_status"];
           target_id: string;
           target_type: string;
+          updated_at: string;
         };
         ComputedFields: never;
         Insert: {
@@ -737,10 +916,12 @@ export type Database = {
           moderator_notes?: string | null;
           reason: Database["public"]["Enums"]["report_reason"];
           reporter_id: string;
+          reporter_notified_at?: string | null;
           resolved_at?: string | null;
           status?: Database["public"]["Enums"]["report_status"];
           target_id: string;
           target_type: string;
+          updated_at?: string;
         };
         Update: {
           created_at?: string;
@@ -750,10 +931,12 @@ export type Database = {
           moderator_notes?: string | null;
           reason?: Database["public"]["Enums"]["report_reason"];
           reporter_id?: string;
+          reporter_notified_at?: string | null;
           resolved_at?: string | null;
           status?: Database["public"]["Enums"]["report_status"];
           target_id?: string;
           target_type?: string;
+          updated_at?: string;
         };
         Relationships: [
           {
@@ -883,6 +1066,7 @@ export type Database = {
           email: string;
           id: string;
           is_active: boolean;
+          is_moderator: boolean;
           last_login: string | null;
           role: Database["public"]["Enums"]["user_role"];
           updated_at: string;
@@ -893,6 +1077,7 @@ export type Database = {
           email: string;
           id: string;
           is_active?: boolean;
+          is_moderator?: boolean;
           last_login?: string | null;
           role?: Database["public"]["Enums"]["user_role"];
           updated_at?: string;
@@ -902,6 +1087,7 @@ export type Database = {
           email?: string;
           id?: string;
           is_active?: boolean;
+          is_moderator?: boolean;
           last_login?: string | null;
           role?: Database["public"]["Enums"]["user_role"];
           updated_at?: string;
@@ -918,9 +1104,12 @@ export type Database = {
       admin_list_listings: {
         Args: { p_limit?: number; p_offset?: number; p_search?: string; p_status?: string };
         Returns: {
+          auto_paused_at: string;
           city: string;
           created_at: string;
+          filled_at: string;
           id: string;
+          last_confirmed_at: string;
           locality: string;
           moderation_hidden: boolean;
           monthly_rent: number;
@@ -949,6 +1138,7 @@ export type Database = {
           email: string;
           id: string;
           is_active: boolean;
+          is_moderator: boolean;
           kind: string;
           listings: number;
           name: string;
@@ -957,12 +1147,36 @@ export type Database = {
           role: Database["public"]["Enums"]["user_role"];
         }[];
       };
+      approve_listing_payment: { Args: { p_note?: string; p_payment_id: string }; Returns: Json };
+      approve_payments_by_utr: { Args: { p_rows: Json }; Returns: Json };
       can_access_conversation: { Args: { conv_id: string }; Returns: boolean };
+      cancel_listing_payment: { Args: { p_payment_id: string }; Returns: undefined };
       conversation_has_block: { Args: { conv_id: string }; Returns: boolean };
       create_property: { Args: { amenity_names?: string[]; listing: Json }; Returns: string };
       custom_access_token_hook: { Args: { event: Json }; Returns: Json };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_staff: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_user_active: { Args: { uid: string }; Returns: boolean };
+      list_listing_payments: {
+        Args: { p_limit?: number; p_offset?: number; p_status?: string };
+        Returns: {
+          amount_paise: number;
+          created_at: string;
+          decided_at: string;
+          decision_note: string;
+          id: string;
+          owner_email: string;
+          owner_id: string;
+          owner_name: string;
+          property_deleted: boolean;
+          property_id: string;
+          property_title: string;
+          reference: string;
+          status: string;
+          submitted_at: string;
+          utr: string;
+        }[];
+      };
       listing_residents: {
         Args: { p_property_id: string };
         Returns: {
@@ -973,6 +1187,8 @@ export type Database = {
         }[];
       };
       mark_messages_read: { Args: { conv_id: string }; Returns: undefined };
+      mfa_satisfied: { Args: Record<PropertyKey, never>; Returns: boolean };
+      my_billing: { Args: Record<PropertyKey, never>; Returns: Json };
       my_residences: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -997,12 +1213,17 @@ export type Database = {
           retry_after_seconds: number;
         }[];
       };
+      reject_listing_payment: { Args: { p_note?: string; p_payment_id: string }; Returns: Json };
       reorder_property_images: {
         Args: { image_ids: string[]; prop_id: string };
         Returns: undefined;
       };
       request_residency: { Args: { p_property_id: string }; Returns: string };
       restore_property: { Args: { prop_id: string }; Returns: undefined };
+      run_listing_freshness: {
+        Args: { p_expire_days?: number; p_remind_days?: number };
+        Returns: Json;
+      };
       search_properties: {
         Args: {
           city_filter?: string;
@@ -1024,6 +1245,7 @@ export type Database = {
         }[];
       };
       set_account_type: { Args: { p_type: string }; Returns: undefined };
+      set_listing_lifecycle: { Args: { p_action: string; p_id: string }; Returns: Json };
       show_limit: { Args: Record<PropertyKey, never>; Returns: number };
       show_trgm: { Args: { "": string }; Returns: string[] };
       soft_delete_property: { Args: { prop_id: string }; Returns: undefined };
@@ -1031,6 +1253,8 @@ export type Database = {
         Args: { listing_id?: string; other_user_id?: string };
         Returns: string;
       };
+      start_listing_payment: { Args: { p_property_id: string }; Returns: Json };
+      submit_listing_payment: { Args: { p_payment_id: string; p_utr: string }; Returns: Json };
       update_my_residency: { Args: { p_action: string; p_id: string }; Returns: undefined };
     };
     Enums: {

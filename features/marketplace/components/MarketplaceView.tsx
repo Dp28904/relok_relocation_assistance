@@ -14,17 +14,27 @@ import { ListingCard } from './ListingCard';
 import { RoommateCard } from './RoommateCard';
 import { GettingStarted } from './GettingStarted';
 import { asCity } from '@/lib/cities';
+import { knownArea } from '@/lib/geo';
+import { AreaPicker, AreaSections } from './AreaPicker';
 
 type Tab = 'rooms' | 'people';
 const ROOM_TYPES = ['Private Room', 'Shared Room', 'Entire Flat'] as const;
 const RENT_CAPS = [10000, 15000, 20000, 30000];
 
 
-export function MarketplaceView() {
+/**
+ * Explore. `home` is the member's own city and neighbourhood (from their profile): the page opens on
+ * that area, listing its rooms and people first, then the areas around it, then the rest of the city.
+ */
+export function MarketplaceView({ home }: { home: { city: string; area: string | null } }) {
   const params = useSearchParams();
   const mode = params.get('mode');
 
-  const [city, setCity] = useState<string>(asCity(params.get('city')));
+  const [city, setCity] = useState<string>(asCity(params.get('city') ?? home.city));
+  // From the link if it names an area of this city, otherwise their own area when browsing their own city.
+  const [area, setArea] = useState<string>(
+    knownArea(city, params.get('area')) ?? (city === home.city ? knownArea(city, home.area) ?? '' : '')
+  );
   const [tab, setTab] = useState<Tab>(params.get('tab') === 'people' ? 'people' : 'rooms');
   const [query, setQuery] = useState('');
   const [roomType, setRoomType] = useState<string>(
@@ -33,7 +43,12 @@ export function MarketplaceView() {
   const [maxRent, setMaxRent] = useState<number | null>(null);
 
   // One server action returns rooms and people for the city.
-  const { data, error, isLoading, reload } = useServerData(() => getMarketplaceData(city), [city]);
+  const { data, error, isLoading, reload } = useServerData(() => getMarketplaceData({ city, area: area || undefined }), [city, area]);
+
+  const changeCity = (next: string) => {
+    setCity(next);
+    setArea(next === home.city ? knownArea(next, home.area) ?? '' : '');
+  };
 
   const q = query.trim().toLowerCase();
   const rooms = useMemo(
@@ -64,7 +79,7 @@ export function MarketplaceView() {
   return (
     <>
       <PageHeader
-        title={`Explore ${city}`}
+        title={area ? `Explore ${area}, ${city}` : `Explore ${city}`}
         description="Rooms for rent and people looking for a roommate. Open any card to see full details, message, or save it."
         action={
           <ButtonLink href="/post" variant="secondary" size="md">
@@ -88,11 +103,12 @@ export function MarketplaceView() {
           />
         </label>
         <div className="flex flex-wrap gap-2">
-          <select aria-label="City" value={city} onChange={(e) => setCity(e.target.value)} className={selectClasses}>
+          <select aria-label="City" value={city} onChange={(e) => changeCity(e.target.value)} className={selectClasses}>
             {CITIES.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>
+          <AreaPicker city={city} value={area} onChange={setArea} />
           {tab === 'rooms' && (
             <>
               <select aria-label="Room type" value={roomType} onChange={(e) => setRoomType(e.target.value)} className={selectClasses}>
@@ -167,11 +183,7 @@ export function MarketplaceView() {
         </div>
       ) : tab === 'rooms' ? (
         rooms.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {rooms.map((room) => (
-              <ListingCard key={room.id} room={room} />
-            ))}
-          </div>
+          <AreaSections items={rooms} area={area} city={city} noun="rooms" render={(room) => <ListingCard key={room.id} room={room} />} />
         ) : (
           <EmptyState
             icon={filtersActive ? SearchX : BedDouble}
@@ -193,11 +205,7 @@ export function MarketplaceView() {
           />
         )
       ) : people.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {people.map((p) => (
-            <RoommateCard key={p.id} roommate={p} />
-          ))}
-        </div>
+        <AreaSections items={people} area={area} city={city} noun="people" render={(p) => <RoommateCard key={p.id} roommate={p} />} />
       ) : (
         <EmptyState
           icon={Users}

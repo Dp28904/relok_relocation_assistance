@@ -4,18 +4,25 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { addPropertyImages, createProperty } from '@/actions/property.actions';
 import { looksLikeImage, makePreview, uploadImage } from '@/lib/storage/upload';
 import { EMPTY_FORM, buildPayload, problems, type PhotoDraft, type PostingForm } from '../lib/form';
+import { draftKey, isMeaningful, parseDraft, serializeDraft, type Draft } from '../lib/draft';
 
 export type Step = 1 | 2 | 3 | 4 | 5 | 6 | 'review' | 'published';
 
 const UPLOAD_PARALLEL = 4; // photos uploading at the same time
 const RECORD_BATCH = 40; // photos recorded per server call (no limit overall)
 
-export function usePostingWizard(initial: Partial<PostingForm> = {}) {
+/**
+ * `draftFor` is the member's id: while they fill the form it is saved in their browser (text only, no
+ * photos), and the next visit offers to continue. The draft is removed once the listing is published.
+ */
+export function usePostingWizard(initial: Partial<PostingForm> = {}, draftFor?: string) {
   const [step, setStep] = useState<Step>(1);
   const [form, setForm] = useState<PostingForm>({ ...EMPTY_FORM, ...initial });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [listingId, setListingId] = useState<string | null>(null);
+  /** The listing was saved but is not live yet: it waits for its payment (paid listings). */
+  const [needsPayment, setNeedsPayment] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
   // Latest photos for the async publish loop (state is stale inside closures).
@@ -27,6 +34,57 @@ export function usePostingWizard(initial: Partial<PostingForm> = {}) {
     const urls = previews.current;
     return () => urls.forEach((u) => URL.revokeObjectURL(u));
   }, []);
+
+  // ---- draft: found on arrival, offered to the person, saved while they type
+  const [pendingDraft, setPendingDraft] = useState<Draft | null>(null);
+  const key = draftFor ? draftKey(draftFor) : null;
+
+  useEffect(() => {
+    if (!key) return;
+    try {
+      const found = parseDraft(window.localStorage.getItem(key));
+      if (found) setPendingDraft(found);
+    } catch {
+      /* storage blocked (private mode): the form still works, it just is not saved */
+    }
+  }, [key]);
+
+  const clearDraft = useCallback(() => {
+    if (!key) return;
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
+  }, [key]);
+
+  useEffect(() => {
+    // Not while the person is deciding about an old draft, and not once the listing exists.
+    if (!key || pendingDraft || listingId || step === 'published' || !isMeaningful(form)) return;
+    const t = setTimeout(() => {
+      try {
+        window.localStorage.setItem(key, serializeDraft(form, step));
+      } catch {
+        /* storage full or blocked: ignore */
+      }
+    }, 800);
+    return () => clearTimeout(t);
+  }, [form, step, key, pendingDraft, listingId]);
+
+  const restoreDraft = useCallback(() => {
+    setPendingDraft((d) => {
+      if (d) {
+        setForm((f) => ({ ...f, ...d.form, photos: f.photos }));
+        setStep(d.step);
+      }
+      return null;
+    });
+  }, []);
+
+  const discardDraft = useCallback(() => {
+    clearDraft();
+    setPendingDraft(null);
+  }, [clearDraft]);
 
   const update = useCallback((fields: Partial<PostingForm>) => setForm((f) => ({ ...f, ...fields })), []);
 
@@ -105,6 +163,8 @@ export function usePostingWizard(initial: Partial<PostingForm> = {}) {
         }
         id = res.data.id;
         setListingId(id);
+        setNeedsPayment(res.data.needsPayment);
+        clearDraft(); // the listing exists now; a retry of the photos must not bring the old draft back
       }
 
       const all = photosRef.current;
@@ -155,6 +215,7 @@ export function usePostingWizard(initial: Partial<PostingForm> = {}) {
         );
         return;
       }
+      clearDraft();
       setStep('published');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
@@ -162,7 +223,7 @@ export function usePostingWizard(initial: Partial<PostingForm> = {}) {
       setBusy(false);
       setProgress(null);
     }
-  }, [form, listingId, patchPhoto]);
+  }, [form, listingId, patchPhoto, clearDraft]);
 
   const finishWithoutFailed = useCallback(() => {
     setError('');
@@ -170,14 +231,16 @@ export function usePostingWizard(initial: Partial<PostingForm> = {}) {
   }, []);
 
   const reset = useCallback(() => {
+    clearDraft();
     previews.current.forEach((u) => URL.revokeObjectURL(u));
     previews.current.clear();
     setForm({ ...EMPTY_FORM, ...initial });
     setStep(1);
     setError('');
     setListingId(null);
+    setNeedsPayment(false);
     setProgress(null);
-  }, []);
+  }, [clearDraft]);
 
   return {
     step,
@@ -194,5 +257,9 @@ export function usePostingWizard(initial: Partial<PostingForm> = {}) {
     error,
     progress,
     listingId,
+    needsPayment,
+    pendingDraft,
+    restoreDraft,
+    discardDraft,
   };
 }

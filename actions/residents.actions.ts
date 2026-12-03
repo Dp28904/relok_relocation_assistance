@@ -3,6 +3,9 @@
 import { z } from 'zod'
 import { defineAction } from '@/lib/server/action'
 import { unwrap } from '@/lib/repositories/base'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { emailMemberAfter } from '@/lib/server/notify'
+import { residencyConfirmedEmail, residencyRequestEmail } from '@/lib/email'
 import { Id, NoInput } from '@/lib/validators/common'
 import type { OwnerOverview } from '@/lib/types/owner'
 
@@ -95,6 +98,8 @@ export const setResidentStatus = defineAction(
       if (!data) throw new Error('not found')
       return null
     }
+    // Read first so we know whether this confirms a waiting request (the owner's own RLS applies).
+    const { data: before } = await db.from('property_residents').select('status, user_id, property_id').eq('id', id).maybeSingle()
     const { data, error } = await db
       .from('property_residents')
       .update({ status, ended_at: status === 'ended' ? new Date().toISOString() : null })
@@ -103,6 +108,11 @@ export const setResidentStatus = defineAction(
       .maybeSingle()
     if (error) throw error
     if (!data) throw new Error('not found')
+
+    if (status === 'active' && before?.status === 'pending' && before.user_id) {
+      const { data: place } = await db.from('properties').select('title').eq('id', before.property_id).maybeSingle()
+      emailMemberAfter(before.user_id, (to) => residencyConfirmedEmail({ to, listingTitle: place?.title ?? 'the place' }))
+    }
     return null
   }
 )
@@ -110,7 +120,22 @@ export const setResidentStatus = defineAction(
 /** A tenant says "I live here". The owner has to confirm, and the tenant decides whether to be shown. */
 export const requestResidency = defineAction(
   { name: 'requestResidency', input: z.object({ propertyId: Id }) },
-  async ({ propertyId }, { db }) => ({ id: unwrap(await db.rpc('request_residency', { p_property_id: propertyId })) as string })
+  async ({ propertyId }, { db, user }) => {
+    const id = unwrap(await db.rpc('request_residency', { p_property_id: propertyId })) as string
+
+    // Tell the owner, so a request is not left waiting until they happen to open My places.
+    const admin = createAdminClient()
+    const [{ data: place }, { data: me }] = await Promise.all([
+      admin.from('properties').select('title, owner_id').eq('id', propertyId).maybeSingle(),
+      admin.from('profiles').select('full_name').eq('user_id', user.id).maybeSingle(),
+    ])
+    if (place) {
+      emailMemberAfter(place.owner_id, (to) =>
+        residencyRequestEmail({ to, personName: me?.full_name ?? 'A Relok member', listingTitle: place.title })
+      )
+    }
+    return { id }
+  }
 )
 
 /** Show or hide myself on a listing, or leave it (which also cancels a pending request). */

@@ -36,6 +36,9 @@ SELECT pg_temp.check('signup trigger: phone-only user (no email) still gets rows
 SELECT pg_temp.check('new profiles start not onboarded', (SELECT bool_and(onboarded_at IS NULL) FROM profiles));
 UPDATE users SET role = 'admin' WHERE id = :C;
 
+-- Staff two-step verification is a deployment setting; these tests run with it off (launch_test.sql turns it on).
+INSERT INTO private.app_settings VALUES ('require_staff_mfa', 'off') ON CONFLICT (key) DO UPDATE SET value = 'off';
+
 SET ROLE authenticated;
 
 -- ---------- As A: listings ----------

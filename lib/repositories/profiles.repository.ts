@@ -89,7 +89,7 @@ export class ProfilesRepository extends BaseRepository {
 
   /** Roommate candidates, newest first. Returns limit + 1 rows for hasMore. */
   async searchRoommates(
-    filters: { city?: string; gender?: string; excludeUserId?: string },
+    filters: { city?: string; locality?: string; gender?: string; excludeUserId?: string },
     limit: number,
     offset = 0
   ): Promise<RoommateRow[]> {
@@ -101,6 +101,7 @@ export class ProfilesRepository extends BaseRepository {
       .range(offset, offset + limit)
 
     if (filters.city) query = query.eq('city', filters.city)
+    if (filters.locality) query = query.ilike('locality', `%${filters.locality.replace(/[\\%_]/g, '\\$&')}%`)
     if (filters.gender && filters.gender !== 'Any') query = query.eq('gender', filters.gender as Gender)
     if (filters.excludeUserId) query = query.neq('user_id', filters.excludeUserId)
 

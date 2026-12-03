@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState, type DependencyList } from 'react';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, Download } from 'lucide-react';
+import { exportCsv } from '@/actions/staff.actions';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { FormAlert } from '@/components/ui/Input';
@@ -99,8 +100,8 @@ function Delta({ now, before, goodWhen = 'up' }: { now: number; before: number; 
 }
 
 /** A grid of tiles sharing one border. */
-export function TileGrid({ children, cols = 4 }: { children: React.ReactNode; cols?: 3 | 4 | 5 | 6 }) {
-  const map = { 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5', 6: 'lg:grid-cols-6' } as const;
+export function TileGrid({ children, cols = 4 }: { children: React.ReactNode; cols?: 3 | 4 | 5 | 6 | 7 }) {
+  const map = { 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5', 6: 'lg:grid-cols-6', 7: 'lg:grid-cols-7' } as const;
   return (
     <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line ${map[cols]}`}>{children}</dl>
   );
@@ -130,8 +131,43 @@ export function Panel({ title, children, className = '' }: { title?: string; chi
   );
 }
 
-export function KindBadge({ kind }: { kind: MemberKind }) {
-  return kind === 'owner' ? <Badge tone="brand">Owner</Badge> : kind === 'admin' ? <Badge tone="neutral">Admin</Badge> : <Badge tone="info">Tenant</Badge>;
+export function KindBadge({ kind, moderator = false }: { kind: MemberKind; moderator?: boolean }) {
+  return (
+    <span className="inline-flex flex-wrap gap-1">
+      {kind === 'owner' ? <Badge tone="brand">Owner</Badge> : kind === 'admin' ? <Badge tone="neutral">Admin</Badge> : <Badge tone="info">Tenant</Badge>}
+      {moderator && <Badge tone="warn">Moderator</Badge>}
+    </span>
+  );
+}
+
+/** Downloads members, listings or reports as a spreadsheet file. Admins only (the server checks too). */
+export function ExportButton({ kind }: { kind: 'members' | 'listings' | 'reports' | 'payments' }) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+
+  const download = async () => {
+    setBusy(true);
+    setNote('');
+    const res = await exportCsv({ kind });
+    setBusy(false);
+    if (!res.success) return setNote(res.error);
+    const url = URL.createObjectURL(new Blob([res.data.csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = res.data.filename;
+    a.click();
+    URL.revokeObjectURL(url);
+    setNote(res.data.truncated ? `Downloaded the latest ${res.data.rows.toLocaleString('en-IN')} rows (the most an export holds).` : `Downloaded ${res.data.rows.toLocaleString('en-IN')} rows.`);
+  };
+
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Button variant="secondary" size="sm" fullWidth={false} isLoading={busy} onClick={download} icon={<Download className="size-3.5" aria-hidden />}>
+        Export CSV
+      </Button>
+      {note && <span role="status" className="text-xs text-muted">{note}</span>}
+    </span>
+  );
 }
 
 export const LoadingBlock = ({ rows = 3 }: { rows?: number }) => (

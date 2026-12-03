@@ -18,7 +18,7 @@ Recommended setup: **Vercel (Mumbai, `bom1`) + Supabase (Mumbai)**. About $45/mo
 ## 1. Database (Supabase production project)
 
 1. **Create the project** in the Mumbai region (`ap-south-1`) on the Pro plan (daily backups, leaked-password protection).
-2. **Apply the migrations**, all of them, in order (`supabase/migrations/001` → `022`):
+2. **Apply the migrations**, all of them, in order (`supabase/migrations/001` → `025`):
    ```bash
    # Supabase CLI
    supabase link --project-ref <ref>
@@ -30,10 +30,15 @@ Recommended setup: **Vercel (Mumbai, `bom1`) + Supabase (Mumbai)**. About $45/mo
 5. **Providers**: enable Email. For Google and Facebook, create the OAuth apps and paste their client IDs and secrets; the redirect URI to register with each is shown in the Supabase provider page.
 6. **URL configuration**: Site URL = `https://<your-domain>`; Redirect URLs = `https://<your-domain>/**` only.
 7. **Realtime** must be on for the project (migration 020 adds `messages` to the publication).
-8. **Create the first admin**: sign up normally, then in the SQL editor:
+8. **Two-step verification**: dashboard → Authentication → Multi-factor → make sure **TOTP** is enabled (it is by default). Admins and moderators cannot open the admin area without it.
+9. **Create the first admin**: sign up normally, then in the SQL editor:
    ```sql
    update public.users set role = 'admin' where email = 'you@your-domain';
    ```
+   The first time that person opens `/admin` they are asked to scan a QR code with an authenticator app (Google Authenticator, Authy, 1Password…). Do this on day one, before anyone else needs the admin area. Add more admins the same way; add **moderators** from Admin → Members → Make moderator, no SQL needed.
+10. **Leave `private.app_settings.require_staff_mfa` alone.** It is not set on a new project, and the default is ON. Only a development project should have it set to `off` (the demo seed does this).
+
+> **If you are locked out** (lost phone, TOTP not enabled in Supabase): in the SQL editor run `delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'you@your-domain');` to let that admin enrol again. Only if TOTP itself is unavailable, set `REQUIRE_STAFF_MFA=off` in Vercel **and** `insert into private.app_settings values ('require_staff_mfa','off') on conflict (key) do update set value = 'off';`, sign in, fix the cause, then undo both. Both layers must be switched off, which is deliberate.
 
 ---
 
@@ -49,6 +54,8 @@ Set these in Vercel → Project → Settings → Environment Variables (Producti
 | `NEXT_PUBLIC_SITE_URL` | yes | `https://<your-domain>`, no trailing slash. Must be https in production |
 | `TRUSTED_PROXY_HOPS` | yes | `1` on Vercel |
 | `WEBHOOK_SECRET` | for email | `openssl rand -hex 24` |
+| `CRON_SECRET` | **yes** | `openssl rand -hex 24`. Vercel sends it as `Authorization: Bearer …` to the daily job that pauses listings nobody confirmed for 30 days and sends the reminders (`vercel.json` already schedules it). Without it the job answers 401 and stale listings pile up. |
+| `REQUIRE_STAFF_MFA` | no | Leave unset: two-step verification is required for admins and moderators in production. `off` is for development only |
 | `RESEND_API_KEY`, `EMAIL_FROM` | for email | Verify your sending domain in Resend first |
 | `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ENVIRONMENT` | recommended | Free tier is enough to start |
 | `SENTRY_AUTH_TOKEN` | optional | Uploads source maps at build time |
@@ -89,6 +96,38 @@ Test: send a message between two real accounts, then check Resend → Logs. Unti
 
 ---
 
+## 4b. Paid listings (owner fee), no payment gateway
+
+Owners get their first listing free for 30 days; after that every listing costs **₹49 per 30 days**. People looking for a room, and tenants listing the place they live in, never pay. Owners pay **by UPI straight to your account**; there is no payment provider. The owner sends you the 12-digit UTR and you approve the payment in **Admin → Payments**, which puts the listing live for 30 days.
+
+Everything is behind one database setting, and it is **off** until you turn it on, so you can launch free and start charging later without a release:
+
+```sql
+insert into private.app_settings values
+  ('upi_id',         'your-upi-id@bank'),     -- where owners pay: use your business (current-account / merchant) UPI ID
+  ('upi_payee_name', 'Relok'),                 -- the name owners see in their UPI app
+  ('billing',        'on')                     -- 'off' stops charging at once (listings already live stay live)
+on conflict (key) do update set value = excluded.value;
+-- optional: ('listing_price_paise', '4900'), ('listing_period_days', '30')
+```
+
+**Switch it on before real owners arrive.** Listings created while it was off count as the owner's free first listing (the oldest one); later ones will ask for payment when their 30 days end.
+
+**Each working day (5 minutes)**: open Admin → Payments → *Waiting for you*. For each row, find the **UTR** in your bank app or statement for ₹49, then Approve (or Reject with a reason, which is emailed). Faster: download your bank statement as CSV and use **Import bank statement**: it approves every payment whose UTR *and* amount match exactly, and lists the rest (wrong amount, unknown reference). Nothing is ever approved by guesswork. Export the history from the same tab for your accounts.
+
+**Before you charge anyone, check with your bank and your accountant:**
+- Collecting business receipts on a *personal* UPI ID can be flagged by banks. Use a current-account or merchant UPI ID.
+- GST: registration is only needed above the turnover threshold (about ₹20 lakh a year for services at the time of writing). Below it, no GST is added to ₹49. Above it, ₹49 inclusive leaves about ₹41.5 for you, and you must issue invoices. The emails Relok sends are payment records, **not tax invoices**.
+- Keep every payment (the Export CSV button) for income-tax records.
+- Some UPI apps limit payment *links* to unverified payees. The screen therefore also shows a QR code and the UPI ID with a Copy button.
+- Have the Terms (section 7, "Payments and fees") and your refund position reviewed by a lawyer.
+
+**If an owner says "I paid"**: look for the reference they quote (starts with `RLK-`) in Admin → Payments → All. If their UTR is not in your bank, reject with a note; they can send it again.
+
+**Turning it off** (`billing` = `off`): nobody is asked to pay, pending payments stay on record, and listings waiting for payment can be switched on by their owners again.
+
+---
+
 ## 5. Monitoring
 
 - **Uptime**: point UptimeRobot or Better Stack at `https://<your-domain>/api/health?deep=1` every minute. It returns 200 `{"status":"ok","dbMs":…}` or 503 when the database is unreachable.
@@ -102,20 +141,21 @@ Test: send a message between two real accounts, then check Resend → Logs. Unti
 
 Code and automated checks (all green at the time this was written):
 - [x] `npm run typecheck`, `npm run lint`, `npm test`
-- [x] `npm run test:db` (80 database checks)
+- [x] `npm run test:db` (286 database checks)
 - [x] `npm run build`
 - [x] `npm audit --omit=dev` shows 0 vulnerabilities
 
 Things only you can do:
 - [ ] Production Supabase project created; secrets rotated (§0)
-- [ ] All 23 migrations applied; access-token hook enabled; Realtime on
+- [ ] All 25 migrations applied; access-token hook enabled; Realtime on; TOTP enabled (Authentication → Multi-factor)
 - [ ] SECURITY.md §5 dashboard checklist done (confirm email, CAPTCHA, redirect URLs …)
-- [ ] Environment variables set, including the legal details
+- [ ] Environment variables set, including the legal details and `CRON_SECRET`
 - [ ] **Terms and Privacy reviewed by a lawyer.** They are drafts that follow the DPDP Act and IT Rules but are not legal advice
 - [ ] Google and Facebook OAuth apps created (or those buttons hidden)
 - [ ] Domain, HTTPS and email sending domain verified
 - [ ] Webhook settings inserted (§4)
-- [ ] First admin created
+- [ ] First admin created **and has enrolled their authenticator app** (open `/admin` once). Check that `private.app_settings` has no `require_staff_mfa = 'off'` row
+- [ ] After deploying, open Vercel → Cron Jobs and run `listing-freshness` once by hand; it should return `{"paused":…,"reminded":…}`, not 401
 - [ ] `npm run smoke -- https://<your-domain>` all PASS
 - [ ] Sign up, onboard, post a room with photos, message between two accounts, report and block, delete a test account: by hand, on the live site
 - [ ] Uptime monitor and Sentry alerts on
@@ -131,11 +171,19 @@ Things only you can do:
 
 **Rollback (database)**: migrations are forward-only. To undo one, write a new migration. For data loss, restore from backup (Supabase → Database → Backups; point-in-time recovery on Pro). Test a restore once before you need it.
 
-**Suspend a member**: Admin → Members → Suspend (or from a report). You can add a reason, which goes in the admin log. They are signed out on their next request and cannot sign in again.
+**Suspend a member**: Admin → Members → Suspend (or from a report). Give a reason: it goes in the admin log, and whoever reviews an appeal sees it. They are signed out on their next request, cannot sign in or send messages, and their listings disappear. The sign-in message offers them a way to **ask for a review** (`/appeal`); it arrives in Admin → Inbox → Appeals, and granting it restores the account and emails them. Aim to answer within two working days: the appeal page promises that.
+
+**Moderators**: Admin → Members → Make moderator. They work Reports, Members, Listings and the Inbox, but see no analytics, cannot export or manage staff. They set up two-step verification on first use. Remove access the same way; it ends at once.
+
+**Stale listings**: nothing to do. A listing nobody confirmed for 30 days is paused by the daily job after a reminder email, and the owner renews it with one tap. Admin → Listings has **Expired** and **Rented** tabs. If the Overview shows many expired listings, the reminder emails are probably not going out: check `RESEND_API_KEY`.
+
+**Reports**: closing a report emails the person who filed it with the outcome. Write the internal note for your team; it is never sent.
+
+**Exports**: Admin → Members / Listings / Reports → Export CSV (admins only, logged). Treat the file as personal data: do not email it around.
 
 **Owners and tenants.** At sign-up people choose "I'm looking for a place", "I live somewhere and need a flatmate" or "I own a place". Owners get a **My places** page with who lives in each place (phone, rent, deposit, notes, agreement end dates), enquiries, saves, and the services they provide. People who are on Relok can be listed as living in a place only if they ask (**I live here**) and the owner confirms, and they decide whether their first name and job are shown to people browsing.
 
-**Daily admin routine** (5 minutes): open Admin → Overview. "Needs attention" lists what is waiting: reports first, then suspended accounts, hidden listings and unfinished profiles. Each card opens the matching list already filtered. The Growth, funnel and per-city sections show where to put effort: if "members per listing" is high in a city, recruit owners there; if few people finish their profile, onboarding needs work.
+**Daily admin routine** (5 minutes): open Admin → Overview. "Needs attention" lists what is waiting: reports first, then appeals and feedback, suspended accounts, hidden listings and unfinished profiles. Each card opens the matching list already filtered. The Growth, funnel and per-city sections show where to put effort: if "members per listing" is high in a city, recruit owners there; if few people finish their profile, onboarding needs work.
 
 **Delete a member's data on request**: they can do it themselves in Profile → Delete my account. If they cannot sign in, delete them in Supabase → Authentication → Users; the data cascades.
 

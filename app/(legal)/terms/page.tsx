@@ -61,10 +61,20 @@ export default function TermsPage() {
         </p>
       </Section>
 
-      <Section title="7. Payments">
+      <Section title="7. Payments and fees">
         <p>
-          {LEGAL.product} does not take rent, deposits or brokerage and does not hold your money. Any payment is between you
-          and the other person. We are not responsible for it.
+          {LEGAL.product} does not take rent, deposits or brokerage and does not hold your money. Any payment between you
+          and another person is between the two of you. We are not responsible for it.
+        </p>
+        <p>
+          Looking for a room or a roommate, messaging, and listing the place you live in to find a flatmate are free.
+          Owners pay a listing fee: your first listing is free for 30 days, and after that each listing costs ₹49 for each
+          30 days it is live. The fee is for keeping a listing visible on {LEGAL.product}, not for any rental, and it does
+          not guarantee that anyone will respond. You pay by UPI to the account shown on the payment screen and send us
+          the UTR; the listing goes live once we match the payment in our bank account. Prices may change, and any change
+          applies from the next 30-day period. A listing fee is not refunded once the listing has gone live, except where
+          we made a mistake or the law requires it. If we cannot match a payment we will tell you and you can send the
+          reference again. If you think you paid and were not credited, write to us from the Contact page with the UTR.
         </p>
       </Section>
 

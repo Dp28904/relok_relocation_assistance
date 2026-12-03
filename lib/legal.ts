@@ -10,5 +10,5 @@ export const LEGAL = {
   /** Grievance officer under the IT Rules: name and email must be real before launch. */
   grievanceOfficer: process.env.NEXT_PUBLIC_GRIEVANCE_OFFICER || 'Grievance Officer',
   grievanceEmail: process.env.NEXT_PUBLIC_GRIEVANCE_EMAIL || 'grievance@relok.in',
-  lastUpdated: '2 December 2026',
+  lastUpdated: '3 December 2026',
 } as const;

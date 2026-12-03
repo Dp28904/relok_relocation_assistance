@@ -15,8 +15,13 @@ export interface Viewer {
   name: string
   avatarUrl: string | null
   city: string
+  /** The neighbourhood on their profile, or null. Explore and Matches start with this area first. */
+  locality: string | null
   role: 'tenant' | 'owner' | 'admin'
   isAdmin: boolean
+  /** Admin or moderator: may open the admin area (after two-step verification where required). */
+  isStaff: boolean
+  isModerator: boolean
   isActive: boolean
 }
 
@@ -25,7 +30,7 @@ const viewerTag = (id: string) => `viewer:${id}`
 /** Call after changing a member's name, photo, role or suspension, so the shell shows it at once. Server Actions only. */
 export const invalidateViewer = (id: string) => updateTag(viewerTag(id))
 
-const VIEWER_SELECT = 'email, role, is_active, profiles(full_name, avatar_url, city)'
+const VIEWER_SELECT = 'email, role, is_active, is_moderator, profiles(full_name, avatar_url, city, locality)'
 
 /**
  * The row behind the app shell (name, photo, role, suspension). Every page load runs the
@@ -72,8 +77,11 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     name: profile?.full_name ?? 'You',
     avatarUrl: profile?.avatar_url ?? null,
     city: asCity(profile?.city),
+    locality: profile?.locality ?? null,
     role,
     isAdmin: role === 'admin',
+    isStaff: role === 'admin' || data?.is_moderator === true,
+    isModerator: data?.is_moderator === true,
     isActive: data?.is_active !== false,
   }
 })

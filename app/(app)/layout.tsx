@@ -26,6 +26,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         city: viewer.city,
         role: viewer.role,
         isAdmin: viewer.isAdmin,
+        isStaff: viewer.isStaff,
+        isModerator: viewer.isModerator,
       }}
     >
       {children}
