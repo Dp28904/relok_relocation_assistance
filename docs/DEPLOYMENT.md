@@ -18,7 +18,7 @@ Recommended setup: **Vercel (Mumbai, `bom1`) + Supabase (Mumbai)**. About $45/mo
 ## 1. Database (Supabase production project)
 
 1. **Create the project** in the Mumbai region (`ap-south-1`) on the Pro plan (daily backups, leaked-password protection).
-2. **Apply the migrations**, all of them, in order (`supabase/migrations/001` → `025`):
+2. **Apply the migrations**, all of them, in order (`supabase/migrations/001` → `026`):
    ```bash
    # Supabase CLI
    supabase link --project-ref <ref>

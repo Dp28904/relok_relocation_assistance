@@ -4,6 +4,7 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { MatchesView } from '@/features/matches/MatchesView';
 import { getViewer } from '@/lib/viewer';
 import { areaMentioned } from '@/lib/geo';
+import { DEFAULT_CITY } from '@/lib/cities';
 
 export const metadata = {
   title: 'Matches · Relok',
@@ -18,7 +19,7 @@ export default async function MatchesPage() {
 
   return (
     <PageContainer>
-      <MatchesView home={{ city: viewer?.city ?? 'Ahmedabad', area: areaMentioned(viewer?.city ?? 'Ahmedabad', viewer?.locality) }} />
+      <MatchesView home={{ city: viewer?.city ?? DEFAULT_CITY, area: areaMentioned(viewer?.city ?? DEFAULT_CITY, viewer?.locality) }} />
     </PageContainer>
   );
 }

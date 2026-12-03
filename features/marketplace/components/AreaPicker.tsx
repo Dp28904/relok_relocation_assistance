@@ -3,7 +3,7 @@
 import React from 'react';
 import { MapPin } from 'lucide-react';
 import { selectClasses } from '@/components/ui/Input';
-import { localitiesOf } from '@/lib/cities';
+import { LocalityOptions } from '@/components/ui/LocalityOptions';
 import { NEAR_KM, type AreaTier } from '@/lib/geo';
 
 /** "My area" dropdown. Empty means the whole city, in the usual order. */
@@ -14,11 +14,7 @@ export function AreaPicker({ city, value, onChange }: { city: string; value: str
       <MapPin className="pointer-events-none absolute left-2.5 size-4 text-faint" aria-hidden />
       <select aria-label="Area" value={value} onChange={(e) => onChange(e.target.value)} className={`${selectClasses} pl-8`}>
         <option value="">All of {city}</option>
-        {localitiesOf(city).map((a) => (
-          <option key={a} value={a}>
-            {a}
-          </option>
-        ))}
+        <LocalityOptions city={city} />
       </select>
     </label>
   );

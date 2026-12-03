@@ -35,8 +35,13 @@ describe('only rent and area are required', () => {
 
 describe('the payload the server receives', () => {
   const messy = form({
-    rent: '12k', locality: 'Vastrapur', title: '', description: '', address: '', kind: 'flat', layout: '2bhk',
+    rent: '12k', city: 'Ahmedabad', locality: 'Vastrapur', title: '', description: '', address: '', kind: 'flat', layout: '2bhk',
     amenities: ['Balcony', 'Parking'], gender: 'Female',
+  });
+  it('addresses a Gandhinagar listing by sector', () => {
+    const p = buildPayload(form({ rent: '9000', locality: 'Sector 21', title: '', address: '' }));
+    expect(p.address).toBe('Sector 21, Gandhinagar');
+    expect(p.city).toBe('Gandhinagar');
   });
   it('fills sensible defaults for blank optional fields', () => {
     const p = buildPayload(messy);

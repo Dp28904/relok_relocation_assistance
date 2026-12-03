@@ -5,7 +5,7 @@ import { FreeText } from '@/lib/validators/common'
 import { ListingDetailsSchema } from '@/lib/validators/listing-details'
 
 /** Only cities Relok operates in (lib/cities.ts; also a database CHECK, migration 016). */
-export const CitySchema = z.enum(CITIES as [string, ...string[]], { message: 'Relok is live in Ahmedabad and Gandhinagar only' })
+export const CitySchema = z.enum(CITIES as [string, ...string[]], { message: 'Relok is live in Gandhinagar and Ahmedabad only' })
 
 // Common enums matching DATABASE_SCHEMA_DESIGN_V2.md
 export const UserRoleSchema = z.enum(['tenant', 'owner', 'admin'])

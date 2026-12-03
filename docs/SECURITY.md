@@ -2,7 +2,7 @@
 
 How sign-in, sign-up, site access and every API endpoint are protected; what was found missing and fixed in the 2 December 2026 review; and the Supabase settings that **must** be turned on before launch.
 
-Code and database rules are verified by `supabase/tests/run.sh` (286 checks) and by the unit tests (`npm test`, 153 tests); both run in CI. The Supabase dashboard settings in §5 cannot be checked from the repo. Until they are on, part of this protection is missing.
+Code and database rules are verified by `supabase/tests/run.sh` (286 checks) and by the unit tests (`npm test`, 168 tests); both run in CI. The Supabase dashboard settings in §5 cannot be checked from the repo. Until they are on, part of this protection is missing.
 
 ---
 
@@ -142,7 +142,7 @@ These can't be set from code. Without them, the direct-API path (§1) is weaker 
 - [ ] **Site URL** = production URL. **Redirect URLs**: only `https://<your-domain>/**` (and `http://localhost:3000/**` in the dev project). No wildcard domains.
 
 **Database**
-- [ ] Apply **every** migration in `supabase/migrations`, in order (001 → 025).
+- [ ] Apply **every** migration in `supabase/migrations`, in order (001 → 026).
 - [ ] **Realtime** enabled for the project (migration 020 adds `messages` to the publication).
 - [ ] After deploying, set the webhook (see DEPLOYMENT.md §4): `insert into private.app_settings …`.
 - [ ] **Network restrictions**: restrict direct Postgres connections to your IPs (the app uses the HTTP API, not direct connections).

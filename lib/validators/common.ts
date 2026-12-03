@@ -6,7 +6,7 @@ import { todayInIndia } from '@/lib/utils/dates'
 
 export const Id = z.string().uuid('Invalid id')
 
-export const City = z.enum(CITIES as [string, ...string[]], { message: 'Relok is live in Ahmedabad and Gandhinagar only' })
+export const City = z.enum(CITIES as [string, ...string[]], { message: 'Relok is live in Gandhinagar and Ahmedabad only' })
 
 /** Limit/offset paging. Clamped so one request can't ask for the whole table. */
 export const Paging = z.object({

@@ -8,7 +8,7 @@ Reviewed 2 December 2026, against Next.js 16.2, React 19, supabase-js 2.110.
 
 ## 1. Is it production-grade?
 
-**For a launch in Ahmedabad and Gandhinagar: yes, once the configuration steps in DEPLOYMENT.md are done.** The shape (feature folders, server actions, repositories, Row Level Security) was sound from the start; the gaps that remained were in typing, tests, operations and a few screens, and those are now closed.
+**For a launch in Gandhinagar (Ahmedabad is open as well): yes, once the configuration steps in DEPLOYMENT.md are done.** The shape (feature folders, server actions, repositories, Row Level Security) was sound from the start; the gaps that remained were in typing, tests, operations and a few screens, and those are now closed.
 
 | Area | State | Notes |
 |---|---|---|
@@ -231,7 +231,7 @@ docker run -d -p 3000:3000 --memory=512m --restart=unless-stopped \
 
 1. **JWT signing keys:** in Supabase → Project Settings → JWT Keys, migrate to asymmetric keys (ES256/RS256) if the project still uses the legacy HS256 secret. Without this, `getClaims()` still works but falls back to an Auth server call, so the middleware saving disappears.
 2. **Redirect URLs:** `http://localhost:3000/**` and `https://<your-domain>/**`.
-3. **Apply every migration** (001 → 025).
+3. **Apply every migration** (001 → 026).
 4. **Realtime:** enable Realtime on the `messages` table (Database → Replication) if it isn't on already.
 
 One trade-off to know: `getClaims()` trusts the JWT until it expires (1 hour by default). A user who is banned or signs out on another device keeps access until their token expires. If that's not acceptable for an action, call `supabase.auth.getUser()` there instead.

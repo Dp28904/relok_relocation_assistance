@@ -12,7 +12,7 @@ export default function TermsPage() {
       <Section title="1. What Relok is">
         <p>
           {LEGAL.product} is an online platform where people list rooms and flats and look for rooms and roommates in
-          Ahmedabad and Gandhinagar. {LEGAL.company} (&ldquo;we&rdquo;) provides the platform only. We are not a party to any
+          Gandhinagar and Ahmedabad. {LEGAL.company} (&ldquo;we&rdquo;) provides the platform only. We are not a party to any
           rental, we do not own or manage any property, and we are not a broker.
         </p>
       </Section>

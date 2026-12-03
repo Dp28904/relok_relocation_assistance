@@ -7,7 +7,7 @@ import {
   SERVICES, BATHROOM, BILLS, BROKERAGE, BUILDING, FIELDS_BY_KIND, KITCHEN, LAYOUTS, MEALS, NEARBY, OCCUPANCY, POSTED_BY,
   RESIDENTS, SUITABLE_FOR, type Option,
 } from '@/lib/listing-options';
-import { localitiesOf } from '@/lib/cities';
+import { LocalityOptions } from '@/components/ui/LocalityOptions';
 import { rupees } from '@/lib/format';
 
 type Update = (fields: Partial<PostingForm>) => void;
@@ -432,9 +432,7 @@ export function LocationStep({ form, update }: StepProps) {
         <Field label="Area *" hint="So people can find your listing when they search an area.">
           <select className={selectClasses + ' w-full'} value={form.locality} onChange={(e) => update({ locality: e.target.value })}>
             <option value="">Choose an area</option>
-            {localitiesOf(form.city).map((l) => (
-              <option key={l}>{l}</option>
-            ))}
+            <LocalityOptions city={form.city} />
           </select>
         </Field>
       </div>

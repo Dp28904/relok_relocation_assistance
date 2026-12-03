@@ -1,6 +1,6 @@
 # Relok: Codebase Overview
 
-Relok is a roommate and room-listing marketplace. It launches in **Ahmedabad and Gandhinagar (Gujarat)** only. This file explains how the code is organised so you can find things and change them safely. For running and deploying, see [README.md](../README.md) and [DEPLOYMENT.md](DEPLOYMENT.md).
+Relok is a roommate and room-listing marketplace. It launches in **Gandhinagar (Gujarat)** first, with Ahmedabad open as well, and nowhere else. This file explains how the code is organised so you can find things and change them safely. For running and deploying, see [README.md](../README.md) and [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## 1. What the product does
 
@@ -31,7 +31,7 @@ Relok is a roommate and room-listing marketplace. It launches in **Ahmedabad and
 | Monitoring | Sentry (optional), `/api/health` |
 | Tests | Vitest (unit), plain SQL suites for the database (`supabase/tests`) |
 
-Only Ahmedabad and Gandhinagar exist. `lib/cities.ts` is the single list; the database enforces the same list (migration 016).
+Only Gandhinagar and Ahmedabad exist, and Gandhinagar is the default city. `lib/cities.ts` is the single list; the database enforces the same list of cities (migration 016). Gandhinagar lists all 30 sectors plus the suburbs around it (Infocity, GIFT City, Kudasan, Sargasan, Raysan, Koba, Randesan, Pethapur, Palaj, Adalaj and more), shown under 'Sectors' and 'Areas and nearby' headings, and a set of landmarks (Akshardham, Mahatma Mandir, IITGN, PDEU…) that resolve to the area they sit in. Centres come from OpenStreetMap and are approximate. Areas live in code, so adding one needs no migration.
 
 ## 3. Folder structure
 
@@ -65,7 +65,7 @@ lib/
   supabase/                   browser, server, admin (service role), proxy helper
   security/                   rate limiting, client IP
   cities.ts, listing-options.ts, slug.ts, format.ts, email.ts, env.ts, legal.ts
-supabase/migrations/          001 → 025, run in order
+supabase/migrations/          001 → 026, run in order
 supabase/tests/               Database behaviour and security tests
 tests/                        Unit tests
 scripts/                      seed-demo.sh, gen-db-types.sh, smoke.mjs
@@ -137,7 +137,7 @@ Migrations run in order. Highlights:
 | 008–013 | Functions, users RLS, chat fixes, listing and conversation functions |
 | 014 | Security hardening: abuse triggers, rate-limit table and function |
 | 015 | Moderation visibility |
-| 016 | Cities limited to Ahmedabad and Gandhinagar |
+| 016 | Cities limited to Gandhinagar and Ahmedabad |
 | 017 | Free-text listings, photo gallery with categories |
 | 018 | `properties.details` (kind, layout, occupancy, bills, nearby places …) |
 | 019 | Email notification settings and the message trigger |
@@ -147,6 +147,7 @@ Migrations run in order. Highlights:
 | 023 | Account type switch, the residents register (`property_residents`), consent-based "who lives here", "I live here" requests and `owner_overview()` |
 | 024 | Listing freshness (30-day confirmation, rented), moderators, two-step verification enforced in the database, appeals, feedback, report-outcome tracking, and fixes for report closing, suspended chat and deleted-listing residencies |
 | 025 | Paid listings: first listing free for 30 days then ₹49 per 30 days for owners, paid by UPI and approved by an admin; rules enforced by triggers; `listing_payments`; bank-statement matching; revenue on the admin dashboard |
+| 026 | Gandhinagar first: sign-ups with no city start there |
 
 Listings are soft-deleted (`status = 'deleted'`). After any migration, regenerate types: `DATABASE_URL=… npm run db:types`.
 

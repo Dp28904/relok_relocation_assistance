@@ -7,7 +7,8 @@ import { useRouter } from 'next/navigation';
 import { Check, Compass, KeyRound, Users } from 'lucide-react';
 import { saveProfileBundle } from '@/actions/profile.actions';
 import { setAccountType } from '@/actions/account.actions';
-import { CITIES, DEFAULT_CITY, localitiesOf } from '@/lib/cities';
+import { CITIES, DEFAULT_CITY } from '@/lib/cities';
+import { LocalityOptions } from '@/components/ui/LocalityOptions';
 import { FOOD, SMOKING, TIDINESS } from '@/lib/format';
 import { parseAmount } from '@/features/post/lib/form';
 import { Button } from '@/components/ui/Button';
@@ -235,7 +236,7 @@ export function OnboardingFlow({ initialName }: { initialName: string }) {
                   <span className="text-sm font-medium text-ink">Area <span className="font-normal text-muted">(optional)</span></span>
                   <select className={selectClasses} value={locality} onChange={(e) => setLocality(e.target.value)}>
                     <option value="">Not sure yet</option>
-                    {localitiesOf(city).map((a) => <option key={a}>{a}</option>)}
+                    <LocalityOptions city={city} />
                   </select>
                 </label>
               </div>

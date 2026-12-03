@@ -17,7 +17,8 @@ import { ListingManageBar } from './ListingManageBar';
 import { AccountSection } from './AccountSection';
 import { LivingSection } from './LivingSection';
 import { CITIES, TIDINESS } from '@/lib/format';
-import { DEFAULT_CITY, asCity, localitiesOf } from '@/lib/cities';
+import { DEFAULT_CITY, asCity } from '@/lib/cities';
+import { LocalityOptions } from '@/components/ui/LocalityOptions';
 
 interface FormState {
   full_name: string;
@@ -213,9 +214,7 @@ export function ProfileView() {
               <Field label="Area">
                 <select className={selectClass} value={form.locality} onChange={(e) => set('locality', e.target.value)}>
                   <option value="">Not set</option>
-                  {localitiesOf(form.city).map((l) => (
-                    <option key={l}>{l}</option>
-                  ))}
+                  <LocalityOptions city={form.city} />
                 </select>
               </Field>
               <Field label="Gender">

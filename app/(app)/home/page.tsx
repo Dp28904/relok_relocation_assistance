@@ -4,6 +4,7 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { MarketplaceView } from '@/features/marketplace/components/MarketplaceView';
 import { getViewer } from '@/lib/viewer';
 import { areaMentioned } from '@/lib/geo';
+import { DEFAULT_CITY } from '@/lib/cities';
 
 export const metadata = {
   title: 'Explore · Relok',
@@ -21,7 +22,7 @@ export default async function HomePage() {
   return (
     <PageContainer>
       <Suspense>
-        <MarketplaceView home={{ city: viewer?.city ?? 'Ahmedabad', area: areaMentioned(viewer?.city ?? 'Ahmedabad', viewer?.locality) }} />
+        <MarketplaceView home={{ city: viewer?.city ?? DEFAULT_CITY, area: areaMentioned(viewer?.city ?? DEFAULT_CITY, viewer?.locality) }} />
       </Suspense>
     </PageContainer>
   );

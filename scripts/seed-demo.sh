@@ -34,6 +34,17 @@ USERS=(
   "mehul@relok.test|Mehul@Demo2026|Mehul Broker|Ahmedabad"
   "suspended@relok.test|Suspended@Demo2026|Sam Suspended|Ahmedabad"
   "moderator@relok.test|Moderator@Demo2026|Meena Moderator|Ahmedabad"
+  "ishaan@relok.test|Ishaan@Demo2026|Ishaan Kapoor|Ahmedabad"
+  "zoya@relok.test|Zoya@Demo2026|Zoya Khan|Ahmedabad"
+  "hetal@relok.test|Hetal@Demo2026|Hetal Vyas|Ahmedabad"
+  "aman@relok.test|Aman@Demo2026|Aman Verma|Gandhinagar"
+  "pooja@relok.test|Pooja@Demo2026|Pooja Rathod|Gandhinagar"
+  "siddharth@relok.test|Siddharth@Demo2026|Siddharth Rao|Ahmedabad"
+  "ananya@relok.test|Ananya@Demo2026|Ananya Iyer|Ahmedabad"
+  "vikram@relok.test|Vikram@Demo2026|Vikram Chauhan|Ahmedabad"
+  "tanvi@relok.test|Tanvi@Demo2026|Tanvi Pandya|Gandhinagar"
+  "bhavna@relok.test|Bhavna@Demo2026|Bhavna Shah|Ahmedabad"
+  "sanjay@relok.test|Sanjay@Demo2026|Sanjay Rathod|Gandhinagar"
 )
 
 tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
@@ -373,6 +384,12 @@ UPDATE public.properties SET status = 'paused', filled_at = now() - interval '4 
 COMMIT;
 SQL
 
+echo "Adding more people, places of every kind and conversations…"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f scripts/seed-demo-more.sql
+
+echo "Uploading sample photos (needs internet; takes a minute)…"
+DATABASE_URL="$DATABASE_URL" node scripts/seed-demo-photos.mjs
+
 echo "Banning the suspended demo account in Supabase Auth (blocks sign-in)…"
 SUSPENDED_ID=$(psql "$DATABASE_URL" -tAc "select id from auth.users where email = 'suspended@relok.test'")
 curl -s -o /dev/null -w '  ban: HTTP %{http_code}\n' -X PUT "$URL/auth/v1/admin/users/$SUSPENDED_ID" \
@@ -412,4 +429,19 @@ Demo accounts (development only), sign in at http://localhost:3000/login
   owner      mehul@relok.test         Mehul@Demo2026      listing hidden by moderators
   suspended  suspended@relok.test     Suspended@Demo2026  sign-in refused; has an open appeal (Admin → Inbox)
   moderator  moderator@relok.test     Moderator@Demo2026  Moderation page: reports, members, listings, inbox; no analytics
+
+  More roommates (all tenants, onboarded; password is Firstname@Demo2026)
+  ishaan@relok.test      Ahmedabad, data analyst, night owl, non-veg; lives in a 2BHK and wants a flatmate
+  zoya@relok.test        Ahmedabad, MSc student, girls only; has a bed free in a double-sharing room
+  hetal@relok.test       Ahmedabad, HR manager, very tidy, vegetarian; wants to share a 1 or 2 BHK
+  aman@relok.test        Gandhinagar, bank officer, vegetarian; has a room free in a 3BHK
+  pooja@relok.test       Gandhinagar, night-shift nurse; needs a quiet room
+  siddharth@relok.test   Ahmedabad, GTU student on a tight budget (3.5k to 6.5k)
+  ananya@relok.test      Ahmedabad, architect, has a cat; pet-friendly room to let
+  vikram@relok.test      Ahmedabad, freelance photographer, smoker, messy desk; Ishaan's flatmate
+  tanvi@relok.test       Gandhinagar, intern, women-only co-living
+
+  More owners
+  bhavna@relok.test      Bhavna@Demo2026  women's hostel, studio, 3BHK in Thaltej / SG Highway / Gota
+  sanjay@relok.test      Sanjay@Demo2026  row house, student rooms, PG and a listing with no photos (Gandhinagar)
 TABLE

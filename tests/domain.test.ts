@@ -9,7 +9,8 @@ import type { ListingCardRow, RoommateRow } from '@/lib/types/rows';
 
 describe('cities', () => {
   it('launch cities only, with areas and a default', () => {
-    expect(CITIES).toEqual(['Ahmedabad', 'Gandhinagar']);
+    expect(CITIES).toEqual(['Gandhinagar', 'Ahmedabad']);
+    expect(DEFAULT_CITY).toBe('Gandhinagar');
     expect(isCity('Mumbai')).toBe(false);
     expect(asCity('Mumbai')).toBe(DEFAULT_CITY);
     expect(localitiesOf('Gandhinagar')).toContain('Infocity');
@@ -18,6 +19,9 @@ describe('cities', () => {
     const pin = coordsFor('Ahmedabad', 'Nowhere');
     expect(pin.lat).toBeGreaterThan(22.9);
     expect(pin.lat).toBeLessThan(23.3);
+    const gn = coordsFor('Gandhinagar', 'Nowhere');
+    expect(gn.lat).toBeGreaterThan(23.1);
+    expect(gn.lat).toBeLessThan(23.3);
   });
 });
 

@@ -6,7 +6,7 @@
 // and distance is the straight line between two centres. That is accurate enough to tell Bodakdev
 // from Maninagar, and costs nothing to compute.
 
-import { CITY_DATA, asCity, type CityName } from '@/lib/cities'
+import { CITY_DATA, areaIn, asCity, normalizePlace, type CityName } from '@/lib/cities'
 
 /** Neighbourhoods within this many km of the chosen area count as "nearby". */
 export const NEAR_KM = 6
@@ -26,7 +26,7 @@ export function haversineKm(a: Point, b: Point): number {
   return 2 * 6371 * Math.asin(Math.sqrt(h))
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+const norm = normalizePlace
 
 /** The neighbourhoods Relok knows in a city, as typed in lib/cities.ts. */
 const areasOf = (city: string) => Object.keys(CITY_DATA[asCity(city)].localities)
@@ -40,18 +40,11 @@ export function knownArea(city: string, area: string | null | undefined): string
 
 /**
  * Which known neighbourhood a piece of free text mentions, matching whole words only
- * ("Sector 21" is not "Sector 2"). When several match, the longest name wins.
+ * ("Sector 21" is not "Sector 2", and "Sec-21" is "Sector 21"). A landmark ("near Akshardham")
+ * gives the area it sits in. When several match, the longest name wins.
  * Listings are free text ("Near Iscon, Satellite"), so this reads the words, not an exact value.
  */
-export function areaMentioned(city: string, text: string | null | undefined): string | null {
-  if (!text) return null
-  const padded = ` ${norm(text)} `
-  let best: string | null = null
-  for (const name of areasOf(city)) {
-    if (padded.includes(` ${norm(name)} `) && (!best || name.length > best.length)) best = name
-  }
-  return best
-}
+export const areaMentioned = areaIn
 
 function centre(city: string, area: string): Point {
   return (CITY_DATA[asCity(city)].localities as Record<string, Point>)[area]

@@ -13,7 +13,7 @@ import { CITIES } from '@/lib/format';
 import { ListingCard } from './ListingCard';
 import { RoommateCard } from './RoommateCard';
 import { GettingStarted } from './GettingStarted';
-import { asCity } from '@/lib/cities';
+import { asCity, exampleArea } from '@/lib/cities';
 import { knownArea } from '@/lib/geo';
 import { AreaPicker, AreaSections } from './AreaPicker';
 
@@ -98,7 +98,7 @@ export function MarketplaceView({ home }: { home: { city: string; area: string |
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={tab === 'rooms' ? 'Search by area or title, e.g. Satellite' : 'Search by name, job or area'}
+            placeholder={tab === 'rooms' ? `Search by area or title, e.g. ${exampleArea(city)}` : 'Search by name, job or area'}
             className={`${inputClasses} pl-9`}
           />
         </label>

@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { BedDouble, Flag, MessageSquare, PlusSquare, ShieldCheck, Users } from 'lucide-react';
 import { Logo } from '@/components/layout/Logo';
 import { ButtonLink } from '@/components/ui/Button';
-import { CITIES } from '@/lib/format';
 
 const FEATURES = [
   { icon: BedDouble, title: 'Rooms with the facts upfront', text: 'Rent, deposit, move-in date, house rules and amenities on every listing.' },
@@ -53,7 +52,7 @@ export default function LandingPage() {
                 I have an account
               </ButtonLink>
             </div>
-            <p className="mt-6 text-sm text-faint">Available in {CITIES.join(', ')}. Sign in or create an account to see rooms and people.</p>
+            <p className="mt-6 text-sm text-faint">Made for Gandhinagar, every sector and nearby area. Ahmedabad is open too. Sign in or create an account to see rooms and people.</p>
           </div>
         </section>
 

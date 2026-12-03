@@ -146,8 +146,8 @@ RESET ROLE;
 INSERT INTO auth.users (id, email, raw_user_meta_data)
 VALUES (gen_random_uuid(), 'long@example.com',
         jsonb_build_object('full_name', repeat('A', 10000), 'avatar_url', 'javascript:alert(1)', 'city', repeat('B', 500)));
-SELECT pg_temp.check('signup trigger: 10 KB name truncated, javascript: avatar dropped, bad city → Ahmedabad (signup still succeeds)',
-  (SELECT char_length(full_name) = 100 AND avatar_url IS NULL AND city = 'Ahmedabad'
+SELECT pg_temp.check('signup trigger: 10 KB name truncated, javascript: avatar dropped, bad city → Gandhinagar (signup still succeeds)',
+  (SELECT char_length(full_name) = 100 AND avatar_url IS NULL AND city = 'Gandhinagar'
    FROM profiles p JOIN users u ON u.id = p.user_id WHERE u.email = 'long@example.com'));
 
 -- ---------------- Moderation visibility (migration 015) ----------------
@@ -174,8 +174,8 @@ SELECT pg_temp.expect_error('city: listing outside Ahmedabad/Gandhinagar rejecte
   $q$UPDATE properties SET city = 'Pune' WHERE id = (SELECT id FROM properties LIMIT 1)$q$, 'properties_city_supported');
 INSERT INTO auth.users (id, email, raw_user_meta_data)
 VALUES (gen_random_uuid(), 'mumbai-signup@example.com', '{"full_name":"Test","city":"Mumbai"}');
-SELECT pg_temp.check('city: sign-up from an unsupported city falls back to Ahmedabad',
-  (SELECT p.city = 'Ahmedabad' FROM profiles p JOIN users u ON u.id = p.user_id WHERE u.email = 'mumbai-signup@example.com'));
+SELECT pg_temp.check('city: sign-up from an unsupported city falls back to Gandhinagar (the launch city)',
+  (SELECT p.city = 'Gandhinagar' FROM profiles p JOIN users u ON u.id = p.user_id WHERE u.email = 'mumbai-signup@example.com'));
 
 -- ---------------- Free-text listings (migration 017) ----------------
 SET ROLE authenticated;
