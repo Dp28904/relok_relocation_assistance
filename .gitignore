@@ -34,4 +34,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-*.md
+
+# supabase CLI scratch, local secrets, editor and tool output
+supabase/.temp
+.sentryclirc
+.vscode
+.idea

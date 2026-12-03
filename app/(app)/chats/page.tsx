@@ -1,18 +1,21 @@
-import React from 'react';
-import { PageContainer } from '@/components/layout/PageContainer';
+import React, { Suspense } from 'react';
+import { PageContainer, PageHeader } from '@/components/layout/PageContainer';
 import { ChatView } from '@/features/chats/components/ChatView';
 
 export const metadata = {
-  title: 'Messages & Inquiries — RELOK',
-  description: 'Manage conversations with flatmates and property listers.',
+  title: 'Messages · Relok',
+  description: 'Your conversations with owners and potential flatmates.',
 };
 
 export const dynamic = 'force-dynamic';
 
 export default function ChatsPage() {
   return (
-    <PageContainer className="!py-2">
-      <ChatView />
+    <PageContainer>
+      <PageHeader title="Messages" />
+      <Suspense>
+        <ChatView />
+      </Suspense>
     </PageContainer>
   );
 }

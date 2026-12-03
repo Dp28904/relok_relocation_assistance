@@ -1,101 +1,67 @@
 "use client";
 
-import React, { useState } from 'react';
 import Link from 'next/link';
-import { MAIN_NAV_ITEMS } from './navConfig';
-import { NavigationItem } from './NavigationItem';
+import { usePathname } from 'next/navigation';
+import { LifeBuoy } from 'lucide-react';
+import { navFor, isActivePath } from './navConfig';
+import { Logo } from './Logo';
+import { UserMenu } from './UserMenu';
+import type { ShellViewer } from './AppShell';
 
-export function Sidebar() {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+/** Desktop navigation (≥1024px). Each item has a one-line description. */
+export function Sidebar({ viewer }: { viewer: ShellViewer }) {
+  const pathname = usePathname();
 
   return (
-    <aside
-      className={`bg-white border-r border-gray-100 flex-col justify-between p-4 transition-all duration-300 sticky top-0 h-screen z-40 hidden sm:flex shrink-0 ${
-        isCollapsed ? 'w-20' : 'w-64'
-      }`}
-    >
-      {/* Top Header & Logo */}
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between px-2 pt-1">
-          <Link href="/home" className="flex items-center gap-2.5 group focus:outline-none">
-            <div className="w-8 h-8 bg-[#E8F5EE] rounded-xl flex items-center justify-center border border-[#128A4E]/20 shrink-0 group-hover:scale-105 transition-transform">
-              <img
-                src="/logo.png"
-                alt="Relok Logo"
-                className="w-5 h-5 object-contain"
-              />
-            </div>
-            {!isCollapsed && (
-              <div className="flex flex-col">
-                <span className="text-lg font-extrabold text-[#128A4E] tracking-tight leading-none">
-                  RELOK
-                </span>
-                <span className="text-[9px] font-bold text-gray-400 tracking-wider uppercase mt-0.5">
-                  Co-Living Shell
-                </span>
-              </div>
-            )}
-          </Link>
- 
-          {/* Collapse Toggle Button */}
-          <button
-            type="button"
-            onClick={() => setIsCollapsed(!isCollapsed)}
-            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="w-7 h-7 rounded-lg bg-slate-50 border border-gray-100 flex items-center justify-center text-gray-400 hover:text-[#0F172A] hover:bg-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#128A4E]"
-          >
-            <svg
-              className={`w-3.5 h-3.5 transition-transform duration-300 ${
-                isCollapsed ? 'rotate-180' : ''
-              }`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth="2.5"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
-        </div>
- 
-        {/* Navigation Items List */}
-        <nav className="flex flex-col gap-1" aria-label="Main sidebar navigation">
-          {MAIN_NAV_ITEMS.map((item) => (
-            <NavigationItem key={item.href} item={item} collapsed={isCollapsed} />
-          ))}
-        </nav>
+    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line bg-white lg:flex">
+      <div className="px-5 pb-4 pt-5">
+        <Logo />
       </div>
- 
-      {/* Bottom CTA Card */}
-      {!isCollapsed ? (
-        <div className="bg-[#E8F5EE]/60 border border-[#128A4E]/20 rounded-xl p-3 flex flex-col gap-1.5">
-          <div className="flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#128A4E] animate-pulse" />
-            <span className="text-[10px] font-extrabold text-[#128A4E] uppercase tracking-wider">
-              Post Listing
-            </span>
-          </div>
-          <p className="text-[11px] text-[#0F172A] font-medium leading-relaxed">
-            Have a room or flat to list? Post in minutes.
-          </p>
-          <Link
-            href="/post"
-            className="mt-0.5 w-full h-9 bg-[#128A4E] hover:bg-[#0F7A44] text-white text-xs font-bold rounded-lg flex items-center justify-center transition-all shadow-xs"
-          >
-            + Post Room
-          </Link>
-        </div>
-      ) : (
+
+      <nav aria-label="Main" className="flex-1 space-y-0.5 overflow-y-auto px-3">
+        {navFor(viewer.isAdmin, viewer.role).map((item, i, all) => {
+          const active = isActivePath(pathname, item.href);
+          const Icon = item.icon;
+          return (
+            <div key={item.href}>
+              {item.adminOnly && i > 0 && !all[i - 1].adminOnly && <div className="mx-2 my-3 h-px bg-line" />}
+              <Link
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={`group flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors ${
+                  active ? 'bg-brand-soft' : 'hover:bg-canvas'
+                }`}
+              >
+                <Icon
+                  className={`mt-0.5 size-[18px] shrink-0 ${active ? 'text-brand' : 'text-muted group-hover:text-ink'}`}
+                  aria-hidden
+                />
+                <span className="min-w-0">
+                  <span className={`flex items-center gap-2 text-sm font-medium ${active ? 'text-brand-ink' : 'text-ink'}`}>
+                    {item.label}
+                    {item.soon && (
+                      <span className="rounded border border-line px-1.5 text-[10px] font-medium uppercase tracking-wide text-muted">
+                        Soon
+                      </span>
+                    )}
+                  </span>
+                  <span className="block truncate text-xs text-muted">{item.hint}</span>
+                </span>
+              </Link>
+            </div>
+          );
+        })}
+      </nav>
+
+      <div className="space-y-2 border-t border-line p-3">
         <Link
-          href="/post"
-          title="Post Room Listing"
-          className="w-10 h-10 bg-[#128A4E] hover:bg-[#0F7A44] text-white rounded-xl flex items-center justify-center mx-auto shadow-md transition-transform active:scale-95"
+          href="/safety"
+          className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted hover:bg-canvas hover:text-ink"
         >
-          <svg className="w-5 h-5 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
+          <LifeBuoy className="size-4" aria-hidden /> Safety tips and helplines
         </Link>
-      )}
+        <UserMenu viewer={viewer} />
+      </div>
     </aside>
   );
 }

@@ -1,129 +1,111 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { SafePath } from '@/lib/validators/common';
 import { useRouter } from 'next/navigation';
-import { Button } from '@/components/ui/Button';
 import { signInWithEmail } from '@/actions/auth.actions';
+import { Button } from '@/components/ui/Button';
+import { Input, FormAlert } from '@/components/ui/Input';
+import { Captcha, captchaEnabled, type CaptchaHandle } from '@/components/auth/Captcha';
 
-interface EmailLoginFormProps {
-  onSuccess?: () => void;
-}
+// Messages for errors passed back in the URL by /auth/callback and the app shell.
+const URL_ERRORS: Record<string, string> = {
+  'link-expired': 'That link has expired or was already used. Sign in, or request a new link.',
+  'provider-cancelled': 'Sign-in was cancelled. You can try again.',
+  'missing-code': 'Sign-in could not be completed. Please try again.',
+  suspended: 'This account is suspended. Contact safety@relok.in if you think this is a mistake.',
+};
 
-export function EmailLoginForm({ onSuccess }: EmailLoginFormProps) {
+export function EmailLoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const captchaRef = useRef<CaptchaHandle>(null);
+
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get('error');
+    if (code && URL_ERRORS[code]) setError(URL_ERRORS[code]);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-
-    if (!email || !email.includes('@')) {
-      setError('Please enter a valid email address.');
-      return;
-    }
-    if (!password) {
-      setError('Please enter your password.');
-      return;
-    }
-
     setIsLoading(true);
-
     try {
-      const res = await signInWithEmail({ email, password });
-      setIsLoading(false);
-
-      if (res.success) {
-        if (onSuccess) {
-          onSuccess();
-        } else {
-          router.push('/home');
-        }
-      } else {
-        setError(res.error || 'Login failed. Please check your credentials.');
+      const res = await signInWithEmail({ email, password, captchaToken: captchaToken ?? undefined });
+      captchaRef.current?.reset();
+      if (!res.success) {
+        setError(res.error);
+        setIsLoading(false);
+        return;
       }
-    } catch (err: any) {
+      // Return to the page the visitor came from, if it is a safe same-site path.
+      const next = new URLSearchParams(window.location.search).get('next');
+      const back = next && SafePath.safeParse(next).success ? next : null;
+      router.replace(res.data.isAdmin ? '/admin' : res.data.needsOnboarding ? '/onboarding' : back ?? '/home');
+      router.refresh();
+    } catch {
+      setError('Could not reach the server. Check your connection and try again.');
       setIsLoading(false);
-      setError(err.message || 'An unexpected error occurred.');
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3 w-full">
-      {error && (
-        <div className="p-2.5 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg">
-          {error}
-        </div>
-      )}
- 
-      {/* Email Input */}
-      <div className="flex flex-col gap-1">
-        <label htmlFor="email" className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">
-          Email Address
-        </label>
-        <input
-          id="email"
-          type="email"
-          value={email}
-          onChange={(e) => {
-            setEmail(e.target.value);
-            if (error) setError('');
-          }}
-          placeholder="name@example.com"
-          required
-          className="w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 font-medium text-sm focus:outline-none focus:bg-white focus:border-[#128A4E] focus:ring-2 focus:ring-[#128A4E]/20 transition-all"
-        />
-      </div>
- 
-      {/* Password Input */}
-      <div className="flex flex-col gap-1">
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      {error && <FormAlert>{error}</FormAlert>}
+
+      <Input
+        label="Email"
+        type="email"
+        autoComplete="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        placeholder="you@example.com"
+        required
+      />
+
+      <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <label htmlFor="password" className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">
+          <label htmlFor="password" className="text-sm font-medium text-ink">
             Password
           </label>
-          <Link
-            href="/forgot-password"
-            className="text-xs font-semibold text-[#128A4E] hover:underline"
-          >
-            Forgot Password?
+          <Link href="/forgot-password" className="text-sm text-brand hover:underline">
+            Forgot password?
           </Link>
         </div>
-        <div className="relative">
-          <input
-            id="password"
-            type={showPassword ? 'text' : 'password'}
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              if (error) setError('');
-            }}
-            placeholder="••••••••"
-            required
-            className="w-full h-11 pl-3.5 pr-12 rounded-lg border border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 font-medium text-sm focus:outline-none focus:bg-white focus:border-[#128A4E] focus:ring-2 focus:ring-[#128A4E]/20 transition-all"
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500 hover:text-slate-800 p-1"
-          >
-            {showPassword ? 'Hide' : 'Show'}
-          </button>
-        </div>
+        <Input
+          id="password"
+          type={showPassword ? 'text' : 'password'}
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+          trailing={
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="rounded px-2 py-1 text-xs font-medium text-muted hover:text-ink cursor-pointer"
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          }
+        />
       </div>
- 
-      {/* Submit Button */}
+
+      <Captcha ref={captchaRef} onToken={setCaptchaToken} />
+
       <Button
         type="submit"
-        variant="primary"
+        size="lg"
         isLoading={isLoading}
-        disabled={!email || !password}
-        className="w-full h-11 mt-1 text-sm font-bold"
+        disabled={!email || !password || (captchaEnabled && !captchaToken)}
       >
-        Continue
+        Sign in
       </Button>
     </form>
   );

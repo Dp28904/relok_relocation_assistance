@@ -1,31 +1,21 @@
-"use client";
-
-import React from 'react';
+import Link from 'next/link';
 import { AuthLayout } from '@/components/auth/AuthLayout';
-import { AuthCard } from '@/components/auth/AuthCard';
-import { AuthHeader } from '@/components/auth/AuthHeader';
-import { AuthFooter } from '@/components/auth/AuthFooter';
 import { ForgotPasswordForm } from '@/features/auth/components/ForgotPasswordForm';
+
+export const metadata = { title: 'Reset password · Relok' };
 
 export default function ForgotPasswordPage() {
   return (
     <AuthLayout
-      heroTitle="Reset Password"
-      heroSubtitle="Enter your registered email address to receive password reset instructions."
+      title="Reset your password"
+      subtitle="Enter the email you signed up with and we’ll send you a link."
+      footer={
+        <Link href="/login" className="font-medium text-brand hover:underline">
+          Back to sign in
+        </Link>
+      }
     >
-      <AuthCard>
-        <AuthHeader
-          title="Forgot Password"
-          subtitle="We will send a reset link to your email"
-          backHref="/login"
-        />
-
-        <div className="my-2 w-full">
-          <ForgotPasswordForm />
-        </div>
-
-        <AuthFooter />
-      </AuthCard>
+      <ForgotPasswordForm />
     </AuthLayout>
   );
 }

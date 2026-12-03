@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+.vercel
+.env
+.env*.local
+*.md
+Dockerfile
+.dockerignore
+npm-debug.log*
+coverage
+supabase

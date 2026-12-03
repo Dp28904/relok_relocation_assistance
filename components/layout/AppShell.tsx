@@ -1,40 +1,26 @@
 import React from 'react';
 import { Sidebar } from './Sidebar';
-import { DesktopTopBar } from './DesktopTopBar';
-import { MobileHeader } from './MobileHeader';
-import { MobileBottomNav } from './MobileBottomNav';
-import { ResponsiveContent } from './ResponsiveContent';
-import { Footer } from './Footer';
+import { MobileTopBar, MobileTabBar } from './MobileNav';
 
-export interface AppShellProps {
-  children: React.ReactNode;
+/** What the shell needs to know about the signed-in person (loaded on the server). */
+export interface ShellViewer {
+  name: string;
+  email: string;
+  avatarUrl: string | null;
+  city: string;
+  role: 'tenant' | 'owner' | 'admin';
+  isAdmin: boolean;
 }
 
-export function AppShell({ children }: AppShellProps) {
+export function AppShell({ viewer, children }: { viewer: ShellViewer; children: React.ReactNode }) {
   return (
-    <div className="min-h-screen w-full bg-[#F8FAFC] flex text-[#0F172A] font-sans antialiased selection:bg-[#128A4E]/30 relative">
-      {/* Permanent Desktop & Collapsible Tablet Sidebar */}
-      <Sidebar />
-
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-screen pb-20 sm:pb-0">
-        {/* Mobile Header (<768px) */}
-        <MobileHeader />
-
-        {/* Desktop / Tablet Sticky Top Bar (>=768px) */}
-        <DesktopTopBar />
-
-        {/* Main Content Area */}
-        <ResponsiveContent>
-          {children}
-        </ResponsiveContent>
-
-        {/* Persistent Legal & Safety Footer */}
-        <Footer />
+    <div className="flex min-h-screen bg-canvas">
+      <Sidebar viewer={viewer} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <MobileTopBar viewer={viewer} />
+        <main className="flex-1 pb-20 lg:pb-0">{children}</main>
       </div>
-
-      {/* Fixed Mobile Bottom Navigation (<768px) */}
-      <MobileBottomNav />
+      <MobileTabBar role={viewer.role} />
     </div>
   );
 }

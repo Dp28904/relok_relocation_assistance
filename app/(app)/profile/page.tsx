@@ -1,10 +1,10 @@
 import React from 'react';
 import { PageContainer } from '@/components/layout/PageContainer';
-import { ProfileView } from '@/features/profile/components/ProfileView';
+import { ProfileView } from '@/features/profile/ProfileView';
 
 export const metadata = {
-  title: 'Profile & Settings — RELOK',
-  description: 'Manage your personal attributes, lifestyle preferences, and account settings.',
+  title: 'Profile · Relok',
+  description: 'Your details, living preferences, listings and saved rooms.',
 };
 
 export const dynamic = 'force-dynamic';

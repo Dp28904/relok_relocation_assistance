@@ -1,3 +1,6 @@
+// Service-role client: bypasses RLS. Server only — 'server-only' makes any
+// accidental import from a client component a build error.
+import 'server-only'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/types/database'
 

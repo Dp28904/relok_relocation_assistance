@@ -1,59 +1,87 @@
 // lib/auth.ts
+import 'server-only'
 import { createClient } from '@/lib/supabase/server'
+import type { Db } from '@/lib/server/action'
 import { UnauthorizedError, ForbiddenError } from '@/lib/errors'
 
-export async function getCurrentUser() {
-  const supabase = await createClient()
-  const { data: { user }, error } = await supabase.auth.getUser()
-  
-  if (error || !user) {
-    throw new UnauthorizedError('Not authenticated')
+export interface AuthUser {
+  id: string
+  email?: string
+  /** From the Custom Access Token Hook (migration 014). Undefined if the hook is off. */
+  role?: 'tenant' | 'owner' | 'admin'
+  /** false = suspended. Undefined if the hook is off. */
+  active?: boolean
+  /** Authentication methods in this session, newest first (e.g. password, oauth, recovery). */
+  amr: { method: string; timestamp: number }[]
+  /** 'aal2' when the session passed multi-factor authentication. */
+  aal?: string
+}
+
+export const SUSPENDED_MESSAGE = 'This account is suspended. Contact safety@relok.in if you think this is a mistake.'
+
+/**
+ * Signed-in user from the session JWT, or null.
+ *
+ * getClaims() verifies the JWT signature locally when the project uses
+ * asymmetric signing keys (no network call). On legacy HS256 projects it falls
+ * back to the Auth server, so it is never slower than getUser().
+ */
+export async function getAuthUser(db?: Db): Promise<AuthUser | null> {
+  const supabase = db ?? (await createClient())
+  const { data, error } = await supabase.auth.getClaims()
+  const c = data?.claims
+  if (error || !c?.sub) return null
+
+  const amr = Array.isArray(c.amr)
+    ? (c.amr as (string | { method: string; timestamp: number })[]).map((e) =>
+        typeof e === 'string' ? { method: e, timestamp: 0 } : e
+      )
+    : []
+
+  const user: AuthUser = {
+    id: c.sub,
+    email: c.email as string | undefined,
+    role: c.user_role,
+    active: typeof c.user_active === 'boolean' ? c.user_active : undefined,
+    amr,
+    aal: c.aal,
   }
-  
+
+  // Without the Custom Access Token hook the token has no role/status.
+  // Read them from the database (one small query) so admin-only and
+  // suspension checks never silently pass.
+  if (user.role === undefined || user.active === undefined) {
+    const { data: row } = await supabase
+      .from('users')
+      .select('role, is_active')
+      .eq('id', user.id)
+      .maybeSingle()
+    user.role = row?.role ?? 'tenant'
+    user.active = row?.is_active ?? true
+  }
+
   return user
 }
 
-export async function requireAuth() {
-  return await getCurrentUser()
+/** Role is always filled in by getAuthUser (from the token or the database). */
+export async function isAdmin(_db: Db, user: AuthUser): Promise<boolean> {
+  return user.role === 'admin'
 }
 
-export async function requireAdmin() {
-  const user = await getCurrentUser()
-  const supabase = (await createClient()) as any
-  
-  const { data: profile } = await supabase
-    .from('users')
-    .select('role')
-    .eq('id', user.id)
-    .single()
-  
-  if (profile?.role !== 'admin') {
-    throw new ForbiddenError('Admin access required')
-  }
-  
+/** For server components and route handlers. Server actions use defineAction instead. */
+export async function requireAuth(): Promise<AuthUser> {
+  const user = await getAuthUser()
+  if (!user) throw new UnauthorizedError()
+  if (user.active === false) throw new ForbiddenError(SUSPENDED_MESSAGE)
   return user
 }
 
-export async function getProfile(userId: string) {
+/** For server components (e.g. the /admin page). */
+export async function requireAdmin(): Promise<AuthUser> {
   const supabase = await createClient()
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('user_id', userId)
-    .single()
-  
-  if (error) throw new Error('Failed to fetch profile')
-  return data
-}
-
-export async function canAccessConversation(userId: string, conversationId: string): Promise<boolean> {
-  const supabase = await createClient()
-  const { data } = await supabase
-    .from('conversation_participants')
-    .select('id')
-    .eq('conversation_id', conversationId)
-    .eq('user_id', userId)
-    .single()
-  
-  return !!data
+  const user = await getAuthUser(supabase)
+  if (!user) throw new UnauthorizedError()
+  if (user.active === false) throw new ForbiddenError(SUSPENDED_MESSAGE)
+  if (!(await isAdmin(supabase, user))) throw new ForbiddenError('Admin access required.')
+  return user
 }

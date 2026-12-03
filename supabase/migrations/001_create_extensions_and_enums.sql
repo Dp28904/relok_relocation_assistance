@@ -5,6 +5,9 @@
 -- Enable required extensions
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS pg_trgm; -- for text search if needed later
+-- Required by idx_properties_geo in 002 (GiST index on two double precision
+-- columns). Without it, 002 fails on a fresh database.
+CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 -- ============================================
 -- ENUM TYPES (from Part 5 of V2)

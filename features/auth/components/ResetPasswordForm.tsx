@@ -1,112 +1,76 @@
 "use client";
 
 import React, { useState } from 'react';
-import Link from 'next/link';
-import { Button } from '@/components/ui/Button';
+import { CheckCircle2 } from 'lucide-react';
 import { updatePassword } from '@/actions/auth.actions';
+import { Button, ButtonLink } from '@/components/ui/Button';
+import { Input, FormAlert } from '@/components/ui/Input';
 
+/** Opened from the reset email (via /auth/callback), which signs the user in for this step. */
 export function ResetPasswordForm() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [isSuccess, setIsSuccess] = useState(false);
+  const [done, setDone] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters long.');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError('Passwords do not match.');
-      return;
-    }
+    if (password.length < 8 || password.length > 72) return setError('Use 8 to 72 characters.');
+    if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return setError('Use at least one letter and one number.');
+    if (password !== confirmPassword) return setError('The two passwords don’t match.');
 
     setIsLoading(true);
     try {
       const res = await updatePassword({ password, confirmPassword });
-      setIsLoading(false);
-      if (res.success) {
-        setIsSuccess(true);
-      } else {
-        setError(res.error || 'Failed to reset password. Please try again.');
-      }
-    } catch (err: any) {
-      setIsLoading(false);
-      setError(err.message || 'An unexpected error occurred.');
+      if (res.success) setDone(true);
+      else setError(res.error);
+    } catch {
+      setError('Could not reach the server. Check your connection and try again.');
     }
+    setIsLoading(false);
   };
 
-  if (isSuccess) {
+  if (done) {
     return (
-      <div className="flex flex-col items-center text-center gap-4 py-4">
-        <div className="w-14 h-14 rounded-full bg-emerald-100 text-[#128A4E] flex items-center justify-center">
-          <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-          </svg>
+      <div className="space-y-6">
+        <div className="rounded-xl border border-line p-6 text-center">
+          <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-brand-soft text-brand">
+            <CheckCircle2 className="size-5" aria-hidden />
+          </span>
+          <h2 className="mt-4 text-base font-semibold text-ink">Password updated</h2>
+          <p className="mt-1.5 text-sm text-muted">You’ve been signed out on your other devices.</p>
         </div>
-        <h2 className="text-xl font-extrabold text-slate-900">Password Saved</h2>
-        <p className="text-sm text-slate-600 leading-relaxed max-w-sm">
-          Your password has been reset successfully. You can now log in with your new password.
-        </p>
-        <Link href="/login" className="w-full mt-2">
-          <Button variant="primary" className="w-full h-11">
-            Log In Now
-          </Button>
-        </Link>
+        <ButtonLink href="/home" size="lg" fullWidth>
+          Continue to Relok
+        </ButtonLink>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3 w-full">
-      {error && (
-        <div className="p-2.5 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg">
-          {error}
-        </div>
-      )}
- 
-      <div className="flex flex-col gap-1">
-        <label htmlFor="newPassword" className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">
-          New Password
-        </label>
-        <input
-          id="newPassword"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="New password (min 6 characters)"
-          required
-          className="w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 font-medium text-sm focus:outline-none focus:bg-white focus:border-[#128A4E] focus:ring-2 focus:ring-[#128A4E]/20 transition-all"
-        />
-      </div>
- 
-      <div className="flex flex-col gap-1">
-        <label htmlFor="confirmNewPassword" className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">
-          Confirm Password
-        </label>
-        <input
-          id="confirmNewPassword"
-          type="password"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          placeholder="Confirm new password"
-          required
-          className="w-full h-11 px-3.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 font-medium text-sm focus:outline-none focus:bg-white focus:border-[#128A4E] focus:ring-2 focus:ring-[#128A4E]/20 transition-all"
-        />
-      </div>
- 
-      <Button
-        type="submit"
-        variant="primary"
-        isLoading={isLoading}
-        disabled={!password || !confirmPassword}
-        className="w-full h-11 mt-1 text-sm font-bold"
-      >
-        Save Password
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      {error && <FormAlert>{error}</FormAlert>}
+      <Input
+        label="New password"
+        type="password"
+        autoComplete="new-password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        helperText="8–72 characters, with at least one letter and one number."
+        required
+      />
+      <Input
+        label="Confirm new password"
+        type="password"
+        autoComplete="new-password"
+        value={confirmPassword}
+        onChange={(e) => setConfirmPassword(e.target.value)}
+        required
+      />
+      <Button type="submit" size="lg" isLoading={isLoading} disabled={!password || !confirmPassword}>
+        Save new password
       </Button>
     </form>
   );

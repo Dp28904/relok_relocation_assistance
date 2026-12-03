@@ -1,5 +1,11 @@
 // lib/validators/schemas.ts
 import { z } from 'zod'
+import { CITIES } from '@/lib/cities'
+import { FreeText } from '@/lib/validators/common'
+import { ListingDetailsSchema } from '@/lib/validators/listing-details'
+
+/** Only cities Relok operates in (lib/cities.ts; also a database CHECK, migration 016). */
+export const CitySchema = z.enum(CITIES as [string, ...string[]], { message: 'Relok is live in Ahmedabad and Gandhinagar only' })
 
 // Common enums matching DATABASE_SCHEMA_DESIGN_V2.md
 export const UserRoleSchema = z.enum(['tenant', 'owner', 'admin'])
@@ -15,14 +21,14 @@ export const InquiryStatusSchema = z.enum(['new', 'contacted', 'closed'])
 
 // Profile
 export const ProfileSchema = z.object({
-  full_name: z.string().min(1).max(100),
-  bio: z.string().max(500).optional(),
+  full_name: z.string().trim().min(1).max(100).refine((n) => !/[\u0000-\u001F\u007F<>]/.test(n), 'Name contains characters that are not allowed'),
+  bio: z.string().trim().max(500).optional(),
   avatar_url: z.string().url().optional(),
-  phone: z.string().max(20).optional(),
+  phone: z.string().trim().regex(/^\+?[0-9 ()-]{6,20}$/, 'Enter a valid phone number').optional(),
   date_of_birth: z.string().date().optional(),
   gender: GenderPreferenceSchema.optional(),
   occupation: z.string().max(100).optional(),
-  city: z.string().min(1).max(100),
+  city: CitySchema,
   locality: z.string().max(100).optional(),
 })
 
@@ -55,20 +61,22 @@ export const HouseRulesSchema = z.object({
 })
 
 // Property
+// Text fields are free-form (see FreeText); numbers only have the limits the
+// database column can hold.
 export const PropertySchema = z.object({
-  title: z.string().min(5).max(150),
-  description: z.string().min(20).max(2000),
-  monthly_rent: z.number().int().positive(),
-  security_deposit: z.number().int().min(0),
-  maintenance_fee: z.number().int().min(0).optional(),
+  title: FreeText(200),
+  description: FreeText(5000),
+  monthly_rent: z.number().int().min(1).max(10_000_000),
+  security_deposit: z.number().int().min(0).max(100_000_000),
+  maintenance_fee: z.number().int().min(0).max(10_000_000).optional(),
   property_type: PropertyTypeSchema,
-  address: z.string().min(5).max(300),
-  locality: z.string().max(100).optional(),
-  city: z.string().min(1).max(100),
+  address: FreeText(500),
+  locality: z.string().trim().max(100).optional(),
+  city: CitySchema,
   latitude: z.number().optional(),
   longitude: z.number().optional(),
-  bedrooms: z.number().int().min(0),
-  bathrooms: z.number().int().min(0),
+  bedrooms: z.number().int().min(0).max(50),
+  bathrooms: z.number().int().min(0).max(50),
   balcony: z.boolean().default(false),
   parking: z.boolean().default(false),
   furnished: FurnishedStatusSchema,
@@ -78,6 +86,8 @@ export const PropertySchema = z.object({
   smoking_allowed: z.boolean().default(false),
   pets_allowed: z.boolean().default(false),
   food_preference: FoodPreferenceSchema,
+  /** Structured description of the place (lib/listing-options.ts). */
+  details: ListingDetailsSchema.optional(),
 })
 
 export const PropertyUpdateSchema = PropertySchema.partial()
@@ -130,33 +140,81 @@ export type UserPreferencesFormData = z.infer<typeof UserPreferencesSchema>
 export type HouseRulesFormData = z.infer<typeof HouseRulesSchema>
 
 // ============================================
-// ZOD SCHEMAS FOR AUTH
+// AUTH
 // ============================================
+// Server-side copies of the rules. Configure the same minimums in
+// Supabase → Authentication → Policies, because the Auth API can also be
+// called directly with the public anon key.
 
-const EmailSchema = z.string().email('Invalid email address')
-const PasswordSchema = z.string().min(8, 'Password must be at least 8 characters')
+/** Trimmed, lower-cased, RFC length limit; "A@B.com " and "a@b.com" are one account. */
+export const EmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254, 'Email is too long')
+  .email('Enter a valid email address')
 
-export const SignUpSchema = z.object({
-  email: EmailSchema,
-  password: PasswordSchema,
-  full_name: z.string().min(1, 'Full name is required').max(100),
-  city: z.string().min(1).max(100).optional(),
-  locality: z.string().max(100).optional(),
-})
+/**
+ * New passwords: 8–72 characters (bcrypt ignores bytes after 72, so longer
+ * passwords would silently be truncated), with at least one letter and one number.
+ */
+export const NewPasswordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(72, 'Password must be at most 72 characters')
+  .refine((p) => /[A-Za-z]/.test(p) && /\d/.test(p), 'Password must contain a letter and a number')
+
+/** Sign-in accepts any stored password; it only caps size. */
+const ExistingPasswordSchema = z.string().min(1, 'Enter your password').max(72, 'Incorrect email or password')
+
+/** Display names: no control characters or angle brackets. */
+export const PersonNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Full name is required')
+  .max(100, 'Name is too long')
+  .refine((n) => !/[\u0000-\u001F\u007F<>]/.test(n), 'Name contains characters that are not allowed')
+
+/** Cloudflare Turnstile token, when CAPTCHA is enabled (Supabase verifies it). */
+const CaptchaToken = z.string().max(4096).optional()
+
+export const SignUpSchema = z
+  .object({
+    email: EmailSchema,
+    password: NewPasswordSchema,
+    full_name: PersonNameSchema,
+    city: CitySchema.optional(),
+    locality: z.string().trim().max(100).optional(),
+    captchaToken: CaptchaToken,
+  })
+  .refine((d) => !d.password.toLowerCase().includes(d.email.split('@')[0]) || d.email.split('@')[0].length < 4, {
+    message: 'Password must not contain your email name',
+    path: ['password'],
+  })
 
 export const SignInSchema = z.object({
   email: EmailSchema,
-  password: PasswordSchema,
+  password: ExistingPasswordSchema,
+  captchaToken: CaptchaToken,
 })
 
 export const ResetPasswordSchema = z.object({
   email: EmailSchema,
+  captchaToken: CaptchaToken,
 })
 
-export const UpdatePasswordSchema = z.object({
-  password: PasswordSchema,
-  confirmPassword: PasswordSchema,
-}).refine((data) => data.password === data.confirmPassword, {
-  message: "Passwords don't match",
-  path: ['confirmPassword'],
-})
+export const UpdatePasswordSchema = z
+  .object({
+    password: NewPasswordSchema,
+    confirmPassword: z.string(),
+    /** Required unless the session came from a password-reset link. */
+    currentPassword: ExistingPasswordSchema.optional(),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    message: "Passwords don't match",
+    path: ['confirmPassword'],
+  })
+  .refine((d) => d.password !== d.currentPassword, {
+    message: 'New password must be different from the current one',
+    path: ['password'],
+  })

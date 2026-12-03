@@ -1,222 +1,210 @@
 "use client";
 
-import React, { useEffect, useState, Suspense } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useMarketplaceFilters, SharingModeFilter } from '../hooks/useMarketplaceFilters';
-import { MarketplaceHeader } from './MarketplaceHeader';
-import { SearchBar } from './SearchBar';
-import { CitySelector } from './CitySelector';
-import { NearMeToggle } from './NearMeToggle';
-import { FilterBar } from './FilterBar';
-import { FilterDrawer } from './FilterDrawer';
-import { ActiveFilters } from './ActiveFilters';
-import { ListingGrid } from './ListingGrid';
-import { searchProperties } from '@/actions/property.actions';
-import { searchRoommates } from '@/actions/profile.actions';
-import { RoomListing, RoommateCard } from '@/types';
+import { BedDouble, Search, SearchX, Users } from 'lucide-react';
+import { getMarketplaceData } from '@/actions/marketplace.actions';
+import { useServerData } from '@/hooks/useServerData';
+import { PageHeader } from '@/components/layout/PageContainer';
+import { EmptyState, Skeleton } from '@/components/common/EmptyState';
+import { Button, ButtonLink } from '@/components/ui/Button';
+import { inputClasses, selectClasses } from '@/components/ui/Input';
+import { CITIES } from '@/lib/format';
+import { ListingCard } from './ListingCard';
+import { RoommateCard } from './RoommateCard';
+import { GettingStarted } from './GettingStarted';
+import { asCity } from '@/lib/cities';
 
-function MarketplaceViewContent() {
-  const searchParams = useSearchParams();
-  const modeParam = searchParams.get('mode');
-  const cityParam = searchParams.get('city');
+type Tab = 'rooms' | 'people';
+const ROOM_TYPES = ['Private Room', 'Shared Room', 'Entire Flat'] as const;
+const RENT_CAPS = [10000, 15000, 20000, 30000];
 
-  const [dbRooms, setDbRooms] = useState<RoomListing[]>([]);
-  const [dbRoommates, setDbRoommates] = useState<RoommateCard[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const {
-    filters,
-    setSearchQuery,
-    setSelectedCity,
-    setCategoryFilter,
-    setSharingMode,
-    toggleNearMe,
-    resetFilters,
-    rooms,
-    roommates,
-  } = useMarketplaceFilters(dbRooms, dbRoommates);
+export function MarketplaceView() {
+  const params = useSearchParams();
+  const mode = params.get('mode');
 
-  useEffect(() => {
-    async function loadData() {
-      setIsLoading(true);
-      try {
-        const [propsRes, matesRes] = await Promise.all([
-          searchProperties({ city: filters.selectedCity }),
-          searchRoommates({ city: filters.selectedCity })
-        ]);
+  const [city, setCity] = useState<string>(asCity(params.get('city')));
+  const [tab, setTab] = useState<Tab>(params.get('tab') === 'people' ? 'people' : 'rooms');
+  const [query, setQuery] = useState('');
+  const [roomType, setRoomType] = useState<string>(
+    mode === 'private' ? 'Private Room' : mode === 'shared' ? 'Shared Room' : ''
+  );
+  const [maxRent, setMaxRent] = useState<number | null>(null);
 
-        if (propsRes.success && propsRes.data) {
-          const mappedRooms: RoomListing[] = propsRes.data.map((prop: any) => {
-            const imgs = prop.property_images?.map((img: any) => img.url) || [];
-            return {
-              id: prop.id,
-              title: prop.title,
-              rent: prop.monthly_rent,
-              location: prop.locality || prop.address,
-              city: prop.city,
-              sharingType: prop.property_type === 'PG' || prop.property_type === 'Co-Living' ? 'Shared Room' : 'Private Room',
-              images: imgs.length > 0 ? imgs : [
-                'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&q=80&w=600&h=400'
-              ],
-              amenities: ['Wi-Fi', 'AC', 'Kitchen', 'Washing Machine', 'Power Backup'],
-              postedBy: {
-                name: prop.profiles?.full_name || 'Lister',
-                photoUrl: prop.profiles?.avatar_url || 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=200&h=200',
-              },
-              description: prop.description,
-              createdAt: prop.created_at ? new Date(prop.created_at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recently',
-              memberSince: prop.profiles?.created_at ? new Date(prop.profiles.created_at).toLocaleDateString([], { month: 'short', year: 'numeric' }) : 'Jan 2024',
-            };
-          });
-          setDbRooms(mappedRooms);
-        } else {
-          setDbRooms([]);
-        }
+  // One server action returns rooms and people for the city.
+  const { data, error, isLoading, reload } = useServerData(() => getMarketplaceData(city), [city]);
 
-        if (matesRes.success && matesRes.data) {
-          const mappedRoommates: RoommateCard[] = matesRes.data.map((prof: any) => {
-            const pref = prof.user_preferences?.[0] || {};
-            return {
-              id: prof.id,
-              name: prof.full_name,
-              age: prof.date_of_birth ? new Date().getFullYear() - new Date(prof.date_of_birth).getFullYear() : 24,
-              gender: prof.gender || 'Other',
-              occupation: prof.occupation || 'Professional',
-              education: 'Graduate',
-              bio: prof.bio || '',
-              matchPercentage: 90,
-              photoUrl: prof.avatar_url || 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=200&h=200',
-              city: prof.city,
-              budget: `₹${pref.budget_min || 5000} - ₹${pref.budget_max || 20000}`,
-              sleepSchedule: pref.sleep_schedule || 'Early Bird',
-              cleanliness: pref.cleanliness_level > 3 ? 'Spick & Span' : 'Moderate',
-              dietary: pref.food_preference || 'Veg',
-              smoking: pref.smoking_preference === 'Allowed' ? 'Okay' : 'No Smoking',
-              memberSince: prof.created_at ? new Date(prof.created_at).toLocaleDateString([], { month: 'short', year: 'numeric' }) : 'Recently',
-            };
-          });
-          setDbRoommates(mappedRoommates);
-        } else {
-          setDbRoommates([]);
-        }
-      } catch (err) {
-        console.error('Failed to load marketplace data:', err);
-      } finally {
-        setIsLoading(false);
-      }
-    }
+  const q = query.trim().toLowerCase();
+  const rooms = useMemo(
+    () =>
+      (data?.rooms ?? []).filter(
+        (r) =>
+          (!q || `${r.title} ${r.location} ${r.description}`.toLowerCase().includes(q)) &&
+          (!roomType || r.sharingType === roomType) &&
+          (maxRent == null || r.rent <= maxRent)
+      ),
+    [data, q, roomType, maxRent]
+  );
+  const people = useMemo(
+    () =>
+      (data?.roommates ?? []).filter(
+        (p) => !q || `${p.name} ${p.occupation} ${p.bio} ${p.locality ?? ''}`.toLowerCase().includes(q)
+      ),
+    [data, q]
+  );
 
-    loadData();
-  }, [filters.selectedCity]);
-
-  useEffect(() => {
-    if (modeParam === 'private') {
-      setSharingMode('Private Room');
-      setCategoryFilter('rooms');
-    } else if (modeParam === 'shared') {
-      setSharingMode('Shared Room');
-      setCategoryFilter('rooms');
-    }
-
-    if (cityParam) {
-      setSelectedCity(cityParam);
-    }
-  }, [modeParam, cityParam, setSharingMode, setCategoryFilter, setSelectedCity]);
+  const filtersActive = !!(q || roomType || maxRent);
+  const clearFilters = () => {
+    setQuery('');
+    setRoomType('');
+    setMaxRent(null);
+  };
 
   return (
-    <div className="w-full flex flex-col gap-6">
-      <MarketplaceHeader cityName={filters.selectedCity} />
+    <>
+      <PageHeader
+        title={`Explore ${city}`}
+        description="Rooms for rent and people looking for a roommate. Open any card to see full details, message, or save it."
+        action={
+          <ButtonLink href="/post" variant="secondary" size="md">
+            Post a room
+          </ButtonLink>
+        }
+      />
 
-      {/* Main Grid: Desktop 2-column layout (Left Sidebar Filters + Main Content) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Desktop Sidebar Filters (Visible >=1024px) */}
-        <div className="hidden lg:block lg:col-span-3 xl:col-span-3">
-          <FilterDrawer
-            selectedCity={filters.selectedCity}
-            onSelectCity={setSelectedCity}
-            category={filters.categoryFilter}
-            onSelectCategory={setCategoryFilter}
-            sharingMode={filters.sharingMode}
-            onSelectSharingMode={setSharingMode}
-            nearMeActive={filters.nearMeActive}
-            onToggleNearMe={toggleNearMe}
-            minRent={filters.minRent}
-            maxRent={filters.maxRent}
-            onResetFilters={resetFilters}
+      <GettingStarted />
+
+      {/* Search and filters */}
+      <div className="flex flex-col gap-3 rounded-xl border border-line bg-white p-3 lg:flex-row lg:items-center">
+        <label className="relative flex-1">
+          <span className="sr-only">Search</span>
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" aria-hidden />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={tab === 'rooms' ? 'Search by area or title, e.g. Satellite' : 'Search by name, job or area'}
+            className={`${inputClasses} pl-9`}
           />
-        </div>
-
-        {/* Main Content Column */}
-        <div className="col-span-1 lg:col-span-9 xl:col-span-9 flex flex-col gap-6">
-          {/* Top Controls Row */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <SearchBar
-              value={filters.searchQuery}
-              onChange={setSearchQuery}
-              className="flex-1"
-            />
-
-            <div className="flex items-center gap-2">
-              <CitySelector
-                selectedCity={filters.selectedCity}
-                onSelectCity={setSelectedCity}
-              />
-              <NearMeToggle
-                isActive={filters.nearMeActive}
-                onToggle={toggleNearMe}
-              />
-            </div>
-          </div>
-
-          {/* Filter Pills Bar */}
-          <FilterBar
-            category={filters.categoryFilter}
-            onSelectCategory={setCategoryFilter}
-            sharingMode={filters.sharingMode}
-            onSelectSharingMode={setSharingMode}
-          />
-
-          {/* Active Filter Tags */}
-          <ActiveFilters
-            filters={filters}
-            onClearSearch={() => setSearchQuery('')}
-            onClearSharingMode={() => setSharingMode('' as SharingModeFilter)}
-            onClearNearMe={toggleNearMe}
-            onResetAll={resetFilters}
-          />
-
-          {/* Listing Cards Grid */}
-          {isLoading ? (
-            <div className="p-8 text-center text-[#128A4E] text-sm font-semibold flex items-center justify-center gap-2">
-              <div className="w-5 h-5 border-2 border-t-transparent border-[#128A4E] rounded-full animate-spin" />
-              <span>Updating active listings...</span>
-            </div>
-          ) : (
-            <ListingGrid
-              category={filters.categoryFilter}
-              rooms={rooms}
-              roommates={roommates}
-              userCoords={filters.userCoords}
-              onResetFilters={resetFilters}
-              onSelectCategory={setCategoryFilter}
-            />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <select aria-label="City" value={city} onChange={(e) => setCity(e.target.value)} className={selectClasses}>
+            {CITIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+          {tab === 'rooms' && (
+            <>
+              <select aria-label="Room type" value={roomType} onChange={(e) => setRoomType(e.target.value)} className={selectClasses}>
+                <option value="">Any room type</option>
+                {ROOM_TYPES.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+              <select
+                aria-label="Maximum rent"
+                value={maxRent ?? ''}
+                onChange={(e) => setMaxRent(e.target.value ? Number(e.target.value) : null)}
+                className={selectClasses}
+              >
+                <option value="">Any rent</option>
+                {RENT_CAPS.map((r) => (
+                  <option key={r} value={r}>
+                    Up to ₹{r.toLocaleString('en-IN')}
+                  </option>
+                ))}
+              </select>
+            </>
           )}
         </div>
       </div>
-    </div>
-  );
-}
 
-export function MarketplaceView() {
-  return (
-    <Suspense
-      fallback={
-        <div className="p-8 text-center text-gray-400 text-sm">
-          Loading Marketplace...
+      {/* Rooms / People switch */}
+      <div id="results" className="flex items-center justify-between gap-3">
+        <div role="tablist" aria-label="What to show" className="inline-flex rounded-lg border border-line bg-white p-1">
+          {(
+            [
+              { id: 'rooms', label: 'Rooms', icon: BedDouble, count: rooms.length },
+              { id: 'people', label: 'Roommates', icon: Users, count: people.length },
+            ] as const
+          ).map(({ id, label, icon: Icon, count }) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium cursor-pointer ${
+                tab === id ? 'bg-ink text-white' : 'text-body hover:bg-canvas'
+              }`}
+            >
+              <Icon className="size-4" aria-hidden />
+              {label}
+              {!isLoading && <span className={tab === id ? 'text-white/70' : 'text-faint'}>{count}</span>}
+            </button>
+          ))}
         </div>
-      }
-    >
-      <MarketplaceViewContent />
-    </Suspense>
+        {filtersActive && (
+          <Button variant="ghost" size="sm" fullWidth={false} onClick={clearFilters}>
+            Clear filters
+          </Button>
+        )}
+      </div>
+
+      {error && !isLoading && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-warn-soft px-4 py-3 text-sm text-warn">
+          {error}
+          <Button variant="secondary" size="sm" fullWidth={false} onClick={reload}>
+            Try again
+          </Button>
+        </div>
+      )}
+
+      {isLoading && !data ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-72" />
+          ))}
+        </div>
+      ) : tab === 'rooms' ? (
+        rooms.length > 0 ? (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {rooms.map((room) => (
+              <ListingCard key={room.id} room={room} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            icon={filtersActive ? SearchX : BedDouble}
+            title={filtersActive ? 'No rooms match these filters' : `No rooms listed in ${city} yet`}
+            description={
+              filtersActive
+                ? 'Try a different area, room type or rent limit.'
+                : 'Check another city, or be the first to list a room here.'
+            }
+            action={
+              filtersActive ? (
+                <Button variant="secondary" fullWidth={false} onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              ) : (
+                <ButtonLink href="/post">Post a room</ButtonLink>
+              )
+            }
+          />
+        )
+      ) : people.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {people.map((p) => (
+            <RoommateCard key={p.id} roommate={p} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={Users}
+          title={q ? 'Nobody matches that search' : `No one is looking in ${city} yet`}
+          description={q ? 'Try a different name, job or area.' : 'Check another city. New people join every day.'}
+        />
+      )}
+    </>
   );
 }

@@ -1,11 +1,34 @@
 import React from 'react';
+import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
+import { getViewer } from '@/lib/viewer';
 
 export const metadata = {
-  title: 'RELOK — Co-Living & Roommate Finder',
-  description: 'Find compatible roommates and co-living spaces with ease.',
+  title: 'Relok',
+  description: 'Find rooms and compatible roommates.',
 };
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return <AppShell>{children}</AppShell>;
+/**
+ * Signed-in area. Loads the viewer once on the server: the shell renders
+ * admin navigation only for admins, and suspended accounts are signed out.
+ */
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const viewer = await getViewer();
+  if (!viewer) redirect('/login');
+  if (!viewer.isActive) redirect('/auth/signout?reason=suspended');
+
+  return (
+    <AppShell
+      viewer={{
+        name: viewer.name,
+        email: viewer.email,
+        avatarUrl: viewer.avatarUrl,
+        city: viewer.city,
+        role: viewer.role,
+        isAdmin: viewer.isAdmin,
+      }}
+    >
+      {children}
+    </AppShell>
+  );
 }

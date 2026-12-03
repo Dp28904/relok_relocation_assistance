@@ -1,6 +1,0 @@
-{
-  "name": "Relok",
-  "description": "Roommate-matching and room-listing marketplace focused on India.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

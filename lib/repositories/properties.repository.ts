@@ -1,175 +1,123 @@
 // lib/repositories/properties.repository.ts
-import { createClient } from '@/lib/supabase/server'
-import type { Database } from '@/lib/types/database'
-import { NotFoundError } from '@/lib/errors'
+import type { Database, Json } from '@/lib/types/database'
+import type { ListingCardRow, ListingDetailRow } from '@/lib/types/rows'
+import { BaseRepository, unwrap, unwrapOne } from './base'
 
-type Property = Database['public']['Tables']['properties']['Row']
-type PropertyInsert = Database['public']['Tables']['properties']['Insert']
-type PropertyUpdate = Database['public']['Tables']['properties']['Update']
+type Tables = Database['public']['Tables']
 
-export class PropertiesRepository {
-  private async getClient() {
-    return (await createClient()) as any
-  }
+/** Columns a listing card needs, with photos, amenities and owner in the same query. */
+export const CARD_SELECT = `
+  id, owner_id, title, description, monthly_rent, property_type, address, locality, city, created_at,
+  gender_preference, details,
+  property_images(url, display_order),
+  property_amenities(amenities(name)),
+  owner:profiles!properties_owner_profile_fkey(full_name, avatar_url, created_at)
+`
 
-  async findById(id: string): Promise<Property | null> {
-    const supabase = await this.getClient()
-    const { data, error } = await supabase
+/** Everything for a listing detail page, in one query. */
+const DETAIL_SELECT = `
+  *,
+  property_images(id, url, display_order, is_primary, category),
+  property_amenities(amenities(name)),
+  owner:profiles!properties_owner_profile_fkey(full_name, avatar_url, created_at),
+  favorites(id)
+`
+
+export interface ListingFilters {
+  city?: string
+  minRent?: number
+  maxRent?: number
+  propertyType?: Database['public']['Enums']['property_type']
+}
+
+export type ListingStatus = 'active' | 'paused' | 'deleted'
+
+export class PropertiesRepository extends BaseRepository {
+  /** Active listings, newest first. Returns limit + 1 rows so callers can tell if there is a next page. */
+  async findActive(filters: ListingFilters, limit: number, offset = 0): Promise<ListingCardRow[]> {
+    let query = this.db
       .from('properties')
-      .select('*')
-      .eq('id', id)
-      .single()
-
-    if (error && error.code !== 'PGRST116') throw error
-    return data
-  }
-
-  async findActive(filters: any = {}, limit = 20, offset = 0) {
-    const supabase = await this.getClient()
-    let query = supabase
-      .from('properties')
-      .select('*', { count: 'exact' })
+      .select(CARD_SELECT)
       .eq('status', 'active')
-      .range(offset, offset + limit - 1)
+      .order('created_at', { ascending: false })
+      .range(offset, offset + limit) // inclusive end → limit + 1 rows
+      // Listings can have dozens of photos; a card only needs the cover.
+      .order('display_order', { referencedTable: 'property_images', ascending: true })
+      .limit(1, { referencedTable: 'property_images' })
 
     if (filters.city) query = query.eq('city', filters.city)
-    if (filters.min_rent) query = query.gte('monthly_rent', filters.min_rent)
-    if (filters.max_rent) query = query.lte('monthly_rent', filters.max_rent)
+    if (filters.minRent != null) query = query.gte('monthly_rent', filters.minRent)
+    if (filters.maxRent != null) query = query.lte('monthly_rent', filters.maxRent)
+    if (filters.propertyType) query = query.eq('property_type', filters.propertyType)
 
-    const { data, error, count } = await query
-    if (error) throw error
-    return { data, count }
+    return unwrap<ListingCardRow[] | null>(await query) ?? []
   }
 
-  async create(data: PropertyInsert): Promise<Property> {
-    const supabase = await this.getClient()
-    const { data: property, error } = await supabase
-      .from('properties')
-      .insert(data)
-      .select()
-      .single()
-
-    if (error) throw error
-    return property
-  }
-
-  async update(id: string, updates: PropertyUpdate, ownerId: string): Promise<Property> {
-    const supabase = await this.getClient()
-    const { data, error } = await supabase
-      .from('properties')
-      .update(updates)
-      .eq('id', id)
-      .eq('owner_id', ownerId)
-      .select()
-      .single()
-
-    if (error) throw error
-    if (!data) throw new NotFoundError('Property not found or not owned by user')
-    return data
-  }
-
-  async softDelete(id: string, ownerId: string) {
-    const supabase = await this.getClient()
-    const { error } = await supabase
-      .from('properties')
-      .update({ status: 'deleted', deleted_at: new Date().toISOString() })
-      .eq('id', id)
-      .eq('owner_id', ownerId)
-
-    if (error) throw error
-  }
-
-  // ============================================
-  // PROPERTY IMAGES (DB operations)
-  // ============================================
-
-  async getPropertyImages(propertyId: string) {
-    const supabase = await this.getClient()
-    const { data, error } = await supabase
-      .from('property_images')
-      .select('*')
-      .eq('property_id', propertyId)
-      .order('display_order', { ascending: true })
-
-    if (error) throw error
-    return data || []
-  }
-
-  async addPropertyImage(propertyId: string, url: string, displayOrder: number, isPrimary = false) {
-    const supabase = await this.getClient()
-    const { data, error } = await supabase
-      .from('property_images')
-      .insert({
-        property_id: propertyId,
-        url,
-        display_order: displayOrder,
-        is_primary: isPrimary,
-      })
-      .select()
-      .single()
-
-    if (error) throw error
-    return data
-  }
-
-  async deletePropertyImage(imageId: string, propertyId: string, ownerId: string) {
-    // Verify ownership first
-    const property = await this.findById(propertyId)
-    if (!property || property.owner_id !== ownerId) {
-      throw new Error('Unauthorized')
-    }
-
-    const supabase = await this.getClient()
-    const { error } = await supabase
-      .from('property_images')
-      .delete()
-      .eq('id', imageId)
-      .eq('property_id', propertyId)
-
-    if (error) throw error
-  }
-
-  async reorderPropertyImages(propertyId: string, imageOrders: { id: string; order: number }[], ownerId: string) {
-    const property = await this.findById(propertyId)
-    if (!property || property.owner_id !== ownerId) {
-      throw new Error('Unauthorized')
-    }
-
-    const supabase = await this.getClient()
-
-    // Use Promise.all for batch update
-    await Promise.all(
-      imageOrders.map(({ id, order }) =>
-        supabase
-          .from('property_images')
-          .update({ display_order: order })
-          .eq('id', id)
-          .eq('property_id', propertyId)
-      )
+  /** RLS returns active listings to everyone and paused/deleted ones only to the owner. */
+  async findById(id: string) {
+    return unwrapOne<ListingDetailRow>(
+      await this.db.from('properties').select(DETAIL_SELECT).eq('id', id).maybeSingle(),
+      'Listing not found.'
     )
   }
 
-  async setPrimaryImage(propertyId: string, imageId: string, ownerId: string) {
-    const property = await this.findById(propertyId)
-    if (!property || property.owner_id !== ownerId) {
-      throw new Error('Unauthorized')
-    }
+  async findByOwner(ownerId: string, status: ListingStatus | undefined, limit: number): Promise<ListingCardRow[]> {
+    let query = this.db
+      .from('properties')
+      .select(`${CARD_SELECT}, status`)
+      .eq('owner_id', ownerId)
+      .order('created_at', { ascending: false })
+      .limit(limit)
+      .order('display_order', { referencedTable: 'property_images', ascending: true })
+      .limit(1, { referencedTable: 'property_images' })
+    query = status ? query.eq('status', status) : query.neq('status', 'deleted')
+    return unwrap<ListingCardRow[] | null>(await query) ?? []
+  }
 
-    const supabase = await this.getClient()
+  /** Listing + amenities in one transaction (SQL function create_property). */
+  async create(listing: Json, amenities: string[]): Promise<string> {
+    return unwrap(
+      await this.db.rpc('create_property', { listing, amenity_names: amenities })
+    ) as string
+  }
 
-    // Set all to false first
-    await supabase
-      .from('property_images')
-      .update({ is_primary: false })
-      .eq('property_id', propertyId)
+  /** Single UPDATE scoped to the owner; deleted listings can't be edited. */
+  async update(id: string, ownerId: string, patch: Tables['properties']['Update']) {
+    return unwrapOne(
+      await this.db
+        .from('properties')
+        .update(patch)
+        .eq('id', id)
+        .eq('owner_id', ownerId)
+        .neq('status', 'deleted')
+        .select('id, status')
+        .maybeSingle(),
+      'Listing not found.'
+    )
+  }
 
-    // Set the selected one to true
-    const { error } = await supabase
-      .from('property_images')
-      .update({ is_primary: true })
-      .eq('id', imageId)
-      .eq('property_id', propertyId)
+  async softDelete(id: string, ownerId: string) {
+    return this.update(id, ownerId, { status: 'deleted', deleted_at: new Date().toISOString() })
+  }
 
-    if (error) throw error
+  async addImages(propertyId: string, photos: { url: string; category?: string }[]) {
+    unwrap(await this.db.rpc('add_property_images', { prop_id: propertyId, items: photos }))
+  }
+
+  async reorderImages(propertyId: string, imageIds: string[]) {
+    unwrap(await this.db.rpc('reorder_property_images', { prop_id: propertyId, image_ids: imageIds }))
+  }
+
+  /** RLS only lets the listing owner delete; returns the deleted row's url. */
+  async deleteImage(imageId: string): Promise<{ url: string; property_id: string }> {
+    return unwrapOne(
+      await this.db
+        .from('property_images')
+        .delete()
+        .eq('id', imageId)
+        .select('url, property_id')
+        .maybeSingle(),
+      'Photo not found.'
+    )
   }
 }

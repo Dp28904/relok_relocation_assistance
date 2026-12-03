@@ -58,6 +58,14 @@ export interface RoommateCard {
   dietary: 'Veg' | 'Non-Veg' | 'Any';
   smoking: 'No Smoking' | 'Outside Only' | 'Okay';
   memberSince?: string;
+  /** auth user id, used for reports, blocks and messaging. */
+  userId?: string;
+  /** Compatibility with the viewer (lib/matching/score.ts); null = not enough preferences shared. */
+  match?: { score: number | null; reasons: string[] };
+  /** Preferences shown on cards and the detail page. */
+  budgetMin?: number | null;
+  budgetMax?: number | null;
+  locality?: string | null;
 }
 
 export interface RoomListing {
@@ -76,33 +84,30 @@ export interface RoomListing {
   description: string;
   createdAt?: string;
   memberSince?: string;
+  /** Whether the viewer has bookmarked this listing. */
+  isSaved?: boolean;
+  /** "2 BHK flat", "Girls PG", "Triple sharing"… from listing details. */
+  kindName?: string;
+  /** Up to three highlights, e.g. "Attached bathroom", "Meals included". */
+  tags?: string[];
 }
 
-export interface Message {
-  id: string;
-  sender: 'me' | 'them';
-  text: string;
-  timestamp: string;
-  status?: 'sent' | 'pending';
+export type ErrorCode =
+  | 'VALIDATION'
+  | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
+  | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'RATE_LIMITED'
+  | 'INTERNAL'
+
+/** What every server action returns (see lib/server/action.ts). */
+export type ActionResult<T = unknown> =
+  | { success: true; data: T }
+  | { success: false; error: string; code?: ErrorCode }
+
+/** Page of results using limit + 1 (no COUNT query). */
+export interface Page<T> {
+  items: T[]
+  hasMore: boolean
 }
-
-export interface ChatThread {
-  id: string;
-  partner: RoommateCard;
-  messages: Message[];
-  unread: boolean;
-  roomListing?: RoomListing;
-  isArchived?: boolean;
-}
-
-export type AuthActionResponse<T = unknown> = 
-  | { success: true; data: T }
-  | { success: false; error: string }
-
-export type ProfileActionResponse<T = unknown> = 
-  | { success: true; data: T }
-  | { success: false; error: string }
-
-export type PropertyActionResponse<T = unknown> = 
-  | { success: true; data: T }
-  | { success: false; error: string }

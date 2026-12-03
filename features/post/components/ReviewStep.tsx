@@ -1,119 +1,140 @@
 "use client";
 
 import React from 'react';
-import Link from 'next/link';
-import { PostingFormData } from '../lib/validation';
-import { StepNumber } from '../hooks/usePostingWizard';
-import { StepHeader } from './StepHeader';
-import { ListingPreviewCard } from './ListingPreviewCard';
-import { Button } from '@/components/ui/Button';
-
-export interface ReviewStepProps {
-  formData: PostingFormData;
-  onEditStep: (step: StepNumber) => void;
-  onPrev: () => void;
-  onPublish: () => void;
-  onReset: () => void;
-  isPublishing: boolean;
-  isPublished: boolean;
-  error?: string;
-}
+import { CheckCircle2, Pencil } from 'lucide-react';
+import { buildDetails, effectiveAddress, effectiveTitle, formKindName, parseAmount, problems, type PostingForm } from '../lib/form';
+import { placeFacts } from '@/lib/listing-options';
+import type { Step } from '../hooks/usePostingWizard';
+import { Button, ButtonLink } from '@/components/ui/Button';
+import { FormAlert } from '@/components/ui/Input';
+import { rupees } from '@/lib/format';
 
 export function ReviewStep({
-  formData,
-  onEditStep,
-  onPrev,
+  form,
+  onEdit,
   onPublish,
-  onReset,
-  isPublishing,
-  isPublished,
+  onFinish,
+  busy,
   error,
-}: ReviewStepProps) {
-  if (isPublished) {
-    return (
-      <div className="bg-white rounded-3xl border border-gray-100 p-8 sm:p-12 shadow-sm flex flex-col items-center text-center gap-6 py-12 animate-in zoom-in-95 duration-200">
-        {/* Animated Checkmark Badge */}
-        <div className="w-20 h-20 rounded-full bg-[#E8F5EE] border-2 border-[#128A4E] flex items-center justify-center text-[#128A4E] text-3xl animate-bounce shadow-xs">
-          ✓
-        </div>
+  progress,
+  listingId,
+}: {
+  form: PostingForm;
+  onEdit: (step: Step) => void;
+  onPublish: () => void;
+  onFinish: () => void;
+  busy: boolean;
+  error: string;
+  progress: { done: number; total: number } | null;
+  listingId: string | null;
+}) {
+  const issues = problems(form);
+  const failed = form.photos.filter((p) => p.status === 'failed').length;
+  const cover = form.photos[0];
+  const sections = Array.from(new Set(form.photos.map((p) => p.category)));
 
-        <div className="flex flex-col gap-2">
-          <span className="text-xs font-extrabold text-[#128A4E] bg-[#E8F5EE] px-3.5 py-1 rounded-full uppercase tracking-wider self-center border border-[#128A4E]/20">
-            Property Live
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] tracking-tight mt-1">
-            Listing Published Successfully! 🎉
-          </h2>
-          <p className="text-sm text-[#6B7280] font-medium leading-relaxed max-w-sm">
-            Your property listing is now live and fully discoverable across Relok metro searches.
-          </p>
-        </div>
+  const placeRows: [string, string, Step][] = placeFacts(buildDetails(form), form.gender)
+    .filter(([label]) => label !== 'Type')
+    .map(([label, value]) => [label, value, (label === 'Posted by' ? 1 : 2) as Step]);
 
-        <div className="flex flex-col gap-2.5 w-full max-w-sm text-left text-xs bg-slate-50 border border-slate-100 rounded-2xl p-4">
-          <div className="flex items-center gap-2.5">
-            <span className="text-base">👁️</span>
-            <div>
-              <p className="font-bold text-gray-800">Discoverable Instantly</p>
-              <p className="text-gray-400">Visible on /home marketplace feed</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <span className="text-base">⚡</span>
-            <div>
-              <p className="font-bold text-gray-800">AI Match Engine Dispatch</p>
-              <p className="text-gray-400">Notified to roommate seekers in your locality</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-3.5 w-full max-w-md mt-2">
-          <Link href="/home" className="flex-1">
-            <Button variant="primary">View Marketplace</Button>
-          </Link>
-          <Button variant="secondary" onClick={onReset} className="flex-1">
-            Post Another Room
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  const rows: [string, string, Step][] = [
+    ['Type', formKindName(form), 1],
+    ['Rent', `${rupees(parseAmount(form.rent))} per month`, 1],
+    ['Deposit', parseAmount(form.deposit) ? rupees(parseAmount(form.deposit)) : 'None', 1],
+    ['Available', form.availableFrom || 'Now', 1],
+    ['Place', `${form.locality || 'No area chosen'}, ${form.city}`, 5],
+    ['Address', effectiveAddress(form), 5],
+    ...placeRows,
+    ['Amenities', form.amenities.length ? form.amenities.join(', ') : 'None selected', 3],
+    ['Who can stay', form.gender === 'Any' ? 'Anyone' : form.gender === 'Female' ? 'Women only' : 'Men only', 4],
+  ];
 
   return (
-    <div className="flex flex-col justify-between flex-1 gap-6">
-      <div className="flex flex-col gap-6">
-        <StepHeader
-          currentStep={5}
-          title="Review Your Listing"
-          subtitle="Verify details before publishing live to the marketplace."
-        />
-
-        <ListingPreviewCard data={formData} onEditStep={onEditStep} />
-
-        {error && (
-          <div className="p-3 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-2xl">
-            ⚠️ {error}
-          </div>
+    <div className="space-y-6">
+      <div className="overflow-hidden rounded-xl border border-line">
+        {cover?.preview && (
+          // (plain img: this is a local preview URL)
+          <img src={cover.preview} alt="Cover photo" className="aspect-[16/7] w-full object-cover" />
         )}
-
-        <div className="bg-[#E8F5EE] border border-[#128A4E]/20 rounded-2xl p-4 flex gap-3 items-center">
-          <span className="text-lg shrink-0">✨</span>
-          <p className="text-xs font-bold text-[#128A4E]">
-            Your listing layout looks clean, complete, and professional!
+        <div className="p-4">
+          <h3 className="text-base font-semibold text-ink">{effectiveTitle(form)}</h3>
+          <p className="mt-1 text-sm text-muted">
+            {form.photos.length === 0
+              ? 'No photos yet. You can still publish, but people look at photos first.'
+              : `${form.photos.length} photo${form.photos.length === 1 ? '' : 's'} in ${sections.length} area${sections.length === 1 ? '' : 's'}: ${sections.join(', ')}`}
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 pt-4 border-t border-gray-100">
-        <Button type="button" variant="secondary" onClick={onPrev} disabled={isPublishing}>
-          ← Back to Photos
+      <dl className="divide-y divide-line rounded-xl border border-line">
+        {rows.map(([label, value, step]) => (
+          <div key={label} className="flex items-start justify-between gap-4 px-4 py-3 text-sm">
+            <dt className="w-28 shrink-0 text-muted">{label}</dt>
+            <dd className="min-w-0 flex-1 break-words text-ink">{value}</dd>
+            {!listingId && (
+              <button type="button" onClick={() => onEdit(step)} aria-label={`Edit ${label}`} className="text-muted hover:text-ink cursor-pointer">
+                <Pencil className="size-4" aria-hidden />
+              </button>
+            )}
+          </div>
+        ))}
+      </dl>
+
+      {issues.length > 0 && !listingId && (
+        <FormAlert>
+          {issues[0].message}{' '}
+          <button type="button" className="font-medium underline cursor-pointer" onClick={() => onEdit(issues[0].step)}>
+            Fix it
+          </button>
+        </FormAlert>
+      )}
+      {error && <FormAlert tone={listingId ? 'info' : 'error'}>{error}</FormAlert>}
+
+      {progress && (
+        <div aria-live="polite">
+          <div className="h-2 overflow-hidden rounded-full bg-canvas">
+            <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
+          </div>
+          <p className="mt-1.5 text-sm text-muted">
+            Uploading photos: {progress.done} of {progress.total}
+          </p>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+        {listingId && failed > 0 && !busy && (
+          <Button variant="secondary" fullWidth={false} onClick={onFinish}>
+            Finish without {failed === 1 ? 'that photo' : 'those photos'}
+          </Button>
+        )}
+        <Button size="lg" fullWidth={false} isLoading={busy} disabled={!listingId && issues.length > 0} onClick={onPublish}>
+          {listingId ? 'Retry photos' : 'Publish listing'}
         </Button>
-        <Button
-          type="button"
-          variant="primary"
-          onClick={onPublish}
-          isLoading={isPublishing}
-        >
-          Publish Property Live
+      </div>
+    </div>
+  );
+}
+
+export function PublishedView({ listingId, photoCount, onAnother }: { listingId: string | null; photoCount: number; onAnother: () => void }) {
+  return (
+    <div className="flex flex-col items-center px-4 py-10 text-center">
+      <span className="flex size-12 items-center justify-center rounded-full bg-brand-soft text-brand">
+        <CheckCircle2 className="size-6" aria-hidden />
+      </span>
+      <h2 className="mt-4 text-xl font-semibold text-ink">Your listing is live</h2>
+      <p className="mt-1 max-w-sm text-sm text-muted">
+        People in your city can now find it
+        {photoCount > 0 ? ` with ${photoCount} photo${photoCount === 1 ? '' : 's'}` : ''}. When someone is interested,
+        they&apos;ll message you in Messages.
+      </p>
+      <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+        {listingId && (
+          <ButtonLink href={`/rooms/${listingId}`} size="lg">
+            View my listing
+          </ButtonLink>
+        )}
+        <Button variant="secondary" size="lg" fullWidth={false} onClick={onAnother}>
+          Post another room
         </Button>
       </div>
     </div>

@@ -1,0 +1,263 @@
+"use client";
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { Building2, CalendarClock, Eye, Heart, MessageSquare, Pencil, Phone, Plus, UserPlus, Wallet } from 'lucide-react';
+import { getMyPlaces, setResidentStatus } from '@/actions/residents.actions';
+import { updateProperty } from '@/actions/property.actions';
+import { useServerData } from '@/hooks/useServerData';
+import { PageHeader } from '@/components/layout/PageContainer';
+import { Badge } from '@/components/ui/Badge';
+import { Button, ButtonLink } from '@/components/ui/Button';
+import { FormAlert } from '@/components/ui/Input';
+import { Modal } from '@/components/ui/Modal';
+import { EmptyState, Skeleton } from '@/components/common/EmptyState';
+import { SERVICES } from '@/lib/listing-options';
+import { rupees, shortDate } from '@/lib/format';
+import type { OwnedPlace, PlaceResident } from '@/lib/types/owner';
+import { ResidentDialog } from './ResidentDialog';
+
+const TYPE: Record<string, string> = { PG: 'PG', Hostel: 'Hostel', Apartment: 'Flat', 'Independent Room': 'Private room', 'Co-Living': 'Shared room' };
+
+/** Whole days from today to a date (negative = in the past). */
+const daysTo = (iso: string) => Math.round((new Date(`${iso}T00:00:00`).getTime() - new Date(new Date().toDateString()).getTime()) / 86_400_000);
+
+function Lease({ end }: { end: string | null }) {
+  if (!end) return <span className="text-faint">No end date</span>;
+  const d = daysTo(end);
+  if (d < 0) return <Badge tone="danger">Agreement ended {-d} day{-d === 1 ? '' : 's'} ago</Badge>;
+  if (d <= 60) return <Badge tone="warn">Ends in {d} day{d === 1 ? '' : 's'}</Badge>;
+  return <span className="text-body">Until {shortDate(end)}</span>;
+}
+
+function Stat({ icon: Icon, label, value, hint, alert }: { icon: typeof Wallet; label: string; value: React.ReactNode; hint?: string; alert?: boolean }) {
+  return (
+    <div className="bg-white p-4">
+      <p className="flex items-center gap-1.5 text-sm text-muted"><Icon className="size-3.5" aria-hidden /> {label}</p>
+      <p className={`mt-1 text-2xl font-semibold tabular-nums ${alert ? 'text-danger' : 'text-ink'}`}>{value}</p>
+      {hint && <p className="mt-0.5 text-xs text-faint">{hint}</p>}
+    </div>
+  );
+}
+
+export function PlacesView() {
+  const overview = useServerData(() => getMyPlaces(), []);
+  const [dialog, setDialog] = useState<{ place: OwnedPlace; resident?: PlaceResident } | null>(null);
+  const [confirm, setConfirm] = useState<{ resident: PlaceResident; kind: 'remove' | 'decline' } | null>(null);
+  const [error, setError] = useState('');
+  const [busyId, setBusyId] = useState('');
+
+  const data = overview.data;
+  const s = data?.summary;
+
+  const act = async (id: string, status: 'active' | 'ended' | 'delete') => {
+    setBusyId(id);
+    setError('');
+    const res = await setResidentStatus({ id, status });
+    setBusyId('');
+    if (!res.success) setError(res.error);
+    else overview.reload();
+  };
+
+  const toggleListing = async (p: OwnedPlace) => {
+    setBusyId(p.id);
+    setError('');
+    const res = await updateProperty({ id: p.id, changes: { status: p.status === 'active' ? 'paused' : 'active' } });
+    setBusyId('');
+    if (!res.success) setError(res.error);
+    else overview.reload();
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="My places"
+        description="Everything about the places you rent out: who lives in each, when agreements end, what you offer and who is asking."
+        action={<ButtonLink href="/post?as=owner" size="md" fullWidth={false} icon={<Plus className="size-4" aria-hidden />}>Add a place</ButtonLink>}
+      />
+
+      {overview.error && !data && <FormAlert>{overview.error}</FormAlert>}
+      {error && <FormAlert>{error}</FormAlert>}
+
+      {!data ? (
+        <div className="space-y-4"><Skeleton className="h-24" /><Skeleton className="h-64" /></div>
+      ) : data.places.length === 0 ? (
+        <EmptyState
+          icon={Building2}
+          title="You haven't added a place yet"
+          description="Add a room, flat or PG. Then you can record who lives there, list your services and see who is interested."
+          action={<ButtonLink href="/post?as=owner" fullWidth={false}>Add your first place</ButtonLink>}
+        />
+      ) : (
+        <>
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-cols-5">
+            <Stat icon={Building2} label="Places" value={s!.places} hint={`${s!.live} live`} />
+            <Stat icon={UserPlus} label="Living in them" value={s!.residents} hint="people you have recorded" />
+            <Stat icon={Wallet} label="Rent you collect" value={rupees(s!.rent_roll)} hint="per month, from the rents you entered" />
+            <Stat icon={Eye} label="Interest" value={s!.enquiries} hint={`${s!.enquiries === 1 ? 'conversation' : 'conversations'} · ${s!.saves} saved`} />
+            <Stat icon={CalendarClock} label="Agreements ending" value={s!.ending_soon + s!.lease_overdue} alert={s!.ending_soon + s!.lease_overdue > 0} hint="within 60 days or already over" />
+          </dl>
+
+          {s!.pending > 0 && (
+            <div className="rounded-xl border border-amber-200 bg-warn-soft px-4 py-3 text-sm text-ink">
+              <strong>{s!.pending} {s!.pending === 1 ? 'person says' : 'people say'} they live in your places.</strong> Confirm or decline below, so the record is accurate.
+            </div>
+          )}
+
+          <div className="space-y-6">
+            {data.places.map((p) => {
+              const active = p.residents.filter((r) => r.status === 'active');
+              const pending = p.residents.filter((r) => r.status === 'pending');
+              const past = p.residents.filter((r) => r.status === 'ended');
+              const services = SERVICES.filter((o) => p.details?.services?.includes(o.key));
+              return (
+                <article key={p.id} className="overflow-hidden rounded-xl border border-line bg-white">
+                  <div className="flex flex-col gap-4 p-4 sm:flex-row">
+                    <div className="h-28 w-full shrink-0 overflow-hidden rounded-lg bg-canvas sm:w-40">
+                      {p.cover && <img src={p.cover} alt="" className="size-full object-cover" loading="lazy" />}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {p.hidden ? <Badge tone="danger">Hidden by Relok</Badge> : p.status === 'active' ? <Badge tone="brand">Live</Badge> : <Badge tone="warn">Paused</Badge>}
+                        <Badge>{TYPE[p.type] ?? p.type}</Badge>
+                        <span className="text-sm font-semibold text-ink">{rupees(p.rent)}<span className="font-normal text-muted"> /month</span></span>
+                      </div>
+                      <h2 className="mt-1.5 truncate text-base font-semibold text-ink">{p.title}</h2>
+                      <p className="text-sm text-muted">{[p.locality, p.city].filter(Boolean).join(', ')}</p>
+                      <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-body">
+                        <span className="inline-flex items-center gap-1.5"><MessageSquare className="size-3.5 text-muted" aria-hidden /> {p.enquiries} {p.enquiries === 1 ? 'enquiry' : 'enquiries'}</span>
+                        <span className="inline-flex items-center gap-1.5"><Heart className="size-3.5 text-muted" aria-hidden /> {p.saves} saved</span>
+                        <span>{active.length} {active.length === 1 ? 'person lives' : 'people live'} here</span>
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        {services.length > 0 ? (
+                          <>
+                            <span className="text-xs text-muted">You provide:</span>
+                            {services.map((o) => <Badge key={o.key} tone="info">{o.label}</Badge>)}
+                          </>
+                        ) : (
+                          <Link href={`/rooms/${p.id}/edit`} className="text-xs text-brand hover:underline">
+                            Add the services you provide (tiffin, laundry, cleaning…)
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 flex-row flex-wrap gap-2 sm:w-36 sm:flex-col">
+                      <ButtonLink href={`/rooms/${p.id}`} variant="secondary" size="sm" fullWidth>View listing</ButtonLink>
+                      <ButtonLink href={`/rooms/${p.id}/edit`} variant="secondary" size="sm" fullWidth icon={<Pencil className="size-3.5" aria-hidden />}>Edit</ButtonLink>
+                      <Button variant="secondary" size="sm" fullWidth isLoading={busyId === p.id} onClick={() => toggleListing(p)}>
+                        {p.status === 'active' ? 'Pause listing' : 'Resume listing'}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* ------------------------------------------------------------ people living here */}
+                  <div className="border-t border-line bg-canvas/50 px-4 py-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-sm font-semibold text-ink">Who lives here</h3>
+                      <Button variant="secondary" size="sm" fullWidth={false} icon={<UserPlus className="size-3.5" aria-hidden />} onClick={() => setDialog({ place: p })}>
+                        Add a person
+                      </Button>
+                    </div>
+
+                    {pending.map((r) => (
+                      <div key={r.id} className="mt-3 flex flex-col gap-2 rounded-lg border border-amber-200 bg-warn-soft p-3 sm:flex-row sm:items-center">
+                        <p className="flex-1 text-sm text-ink">
+                          <strong>{r.name}</strong>{r.occupation ? ` (${r.occupation})` : ''} says they live here.
+                        </p>
+                        <div className="flex gap-2">
+                          <Button size="sm" fullWidth={false} isLoading={busyId === r.id} onClick={() => act(r.id, 'active')}>Confirm</Button>
+                          <Button size="sm" variant="secondary" fullWidth={false} onClick={() => setConfirm({ resident: r, kind: 'decline' })}>Decline</Button>
+                        </div>
+                      </div>
+                    ))}
+
+                    {active.length === 0 && pending.length === 0 ? (
+                      <p className="mt-3 text-sm text-muted">
+                        No one recorded yet. Add the people living here to keep their details, rent and agreement end dates in one place.
+                      </p>
+                    ) : (
+                      <ul className="mt-3 divide-y divide-line rounded-lg border border-line bg-white">
+                        {active.map((r) => (
+                          <li key={r.id} className="grid gap-x-4 gap-y-2 p-3 text-sm sm:grid-cols-[1.4fr_1fr_1fr_auto]">
+                            <div className="min-w-0">
+                              <p className="font-medium text-ink">
+                                {r.profile_id ? <Link href={`/roommates/${r.profile_id}`} className="hover:underline">{r.name}</Link> : r.name}
+                                {r.on_relok && <Badge tone="brand" className="ml-2">On Relok</Badge>}
+                                {r.on_relok && r.shown && <Badge tone="info" className="ml-1">Shown on listing</Badge>}
+                              </p>
+                              <p className="text-xs text-muted">{r.occupation || 'Occupation not recorded'}{r.move_in ? ` · since ${shortDate(r.move_in)}` : ''}</p>
+                              {r.phone && (
+                                <a href={`tel:${r.phone}`} className="mt-1 inline-flex items-center gap-1 text-xs text-brand hover:underline"><Phone className="size-3" aria-hidden /> {r.phone}</a>
+                              )}
+                            </div>
+                            <div>
+                              <p className="text-xs text-muted">Agreement</p>
+                              <Lease end={r.lease_end} />
+                            </div>
+                            <div>
+                              <p className="text-xs text-muted">Pays</p>
+                              <p className="text-body">{r.rent != null ? `${rupees(r.rent)} /month` : '–'}{r.deposit_paid ? ` · deposit ${rupees(r.deposit_paid)}` : ''}</p>
+                              {r.notes && <p className="mt-0.5 text-xs text-muted">{r.notes}</p>}
+                            </div>
+                            <div className="flex items-start gap-1.5 sm:justify-end">
+                              <Button size="sm" variant="secondary" fullWidth={false} onClick={() => setDialog({ place: p, resident: r })}>Edit</Button>
+                              <Button size="sm" variant="secondary" fullWidth={false} isLoading={busyId === r.id} onClick={() => act(r.id, 'ended')}>Moved out</Button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    {past.length > 0 && (
+                      <details className="mt-3 text-sm">
+                        <summary className="cursor-pointer text-muted hover:text-ink">Past tenants ({past.length})</summary>
+                        <ul className="mt-2 divide-y divide-line rounded-lg border border-line bg-white">
+                          {past.map((r) => (
+                            <li key={r.id} className="flex flex-wrap items-center gap-2 p-3">
+                              <span className="flex-1 text-body">{r.name}{r.move_in ? ` · from ${shortDate(r.move_in)}` : ''}</span>
+                              <Button size="sm" variant="secondary" fullWidth={false} onClick={() => act(r.id, 'active')}>Reinstate</Button>
+                              <Button size="sm" variant="secondary" fullWidth={false} onClick={() => setConfirm({ resident: r, kind: 'remove' })}>Delete record</Button>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {dialog && (
+        <ResidentDialog
+          key={dialog.resident?.id ?? 'new'}
+          propertyId={dialog.place.id}
+          placeTitle={dialog.place.title}
+          resident={dialog.resident}
+          onClose={() => setDialog(null)}
+          onSaved={overview.reload}
+        />
+      )}
+
+      {confirm && (
+        <Modal
+          open
+          onClose={() => setConfirm(null)}
+          title={confirm.kind === 'decline' ? `Decline ${confirm.resident.name}?` : `Delete the record for ${confirm.resident.name}?`}
+          description={confirm.kind === 'decline' ? 'They will not be listed as living here.' : 'Their details, rent and notes are removed for good.'}
+          footer={
+            <>
+              <Button variant="secondary" fullWidth={false} onClick={() => setConfirm(null)}>Cancel</Button>
+              <Button variant="danger" fullWidth={false} onClick={async () => { const id = confirm.resident.id; setConfirm(null); await act(id, 'delete'); }}>
+                {confirm.kind === 'decline' ? 'Decline' : 'Delete'}
+              </Button>
+            </>
+          }
+        />
+      )}
+    </>
+  );
+}

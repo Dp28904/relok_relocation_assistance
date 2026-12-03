@@ -1,262 +1,271 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
 import { z } from 'zod'
-import { ProfilesRepository } from '@/lib/repositories/profiles.repository'
-import { 
-  SignUpSchema, 
-  SignInSchema, 
-  ResetPasswordSchema, 
-  UpdatePasswordSchema 
+import { defineAction, type Db } from '@/lib/server/action'
+import { SafePath } from '@/lib/validators/common'
+import { ForbiddenError, ValidationError } from '@/lib/errors'
+import { SUSPENDED_MESSAGE } from '@/lib/auth'
+import { check, key, record, reset, type RateRule } from '@/lib/security/rate-limit'
+import {
+  SignUpSchema,
+  SignInSchema,
+  ResetPasswordSchema,
+  UpdatePasswordSchema,
 } from '@/lib/validators/schemas'
-import { AuthActionResponse } from '@/types'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
 
-// ============================================
-// SIGN UP WITH EMAIL
-// ============================================
+const callbackUrl = (next?: string) =>
+  `${SITE_URL}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ''}`
 
-export async function signUpWithEmail(
-  input: z.infer<typeof SignUpSchema>
-): Promise<AuthActionResponse<{ user: any; needsVerification: boolean }>> {
-  try {
-    const data = SignUpSchema.parse(input)
-    const supabase = await createClient()
+// ---------------------------------------------------------------------------
+// Rate limits
+// IP limits slow down bots; per-email limits stop credential stuffing on one
+// account and "email bombing" (flooding a victim's inbox with sign-up or
+// reset emails). Emails are hashed before they reach the counters table.
+// ---------------------------------------------------------------------------
+const MIN = 60
+const HOUR = 60 * 60
 
-    const { data: authData, error } = await supabase.auth.signUp({
+const failedLogins = (email: string): RateRule => ({
+  key: key('login-fail', email),
+  max: 5,
+  windowSeconds: 15 * MIN,
+  message:
+    'Too many failed sign-in attempts for this account. Try again in {minutes} minute(s), or reset your password.',
+})
+
+/**
+ * Sign up. 1 Auth round trip + parallel limiter checks.
+ * users + profiles rows are created by the on_auth_user_created trigger.
+ */
+export const signUpWithEmail = defineAction(
+  {
+    name: 'signUpWithEmail',
+    input: SignUpSchema,
+    access: 'public',
+    rateLimit: ({ email }, { ip }) => [
+      { key: `signup:ip:${ip}`, max: 5, windowSeconds: HOUR },
+      { key: key('signup:email', email), max: 3, windowSeconds: HOUR },
+    ],
+  },
+  async (data, { db }) => {
+    const { data: auth, error } = await db.auth.signUp({
       email: data.email,
       password: data.password,
       options: {
-        data: {
-          full_name: data.full_name,
-        },
-        emailRedirectTo: `${SITE_URL}/auth/callback`,
+        data: { full_name: data.full_name, city: data.city, locality: data.locality },
+        emailRedirectTo: callbackUrl(),
+        captchaToken: data.captchaToken,
       },
     })
 
+    // Don't reveal that an address is already registered. With email
+    // confirmation on, Supabase already hides it; with it off, it returns
+    // "user_already_exists". Answer both the same way.
+    if (error?.code === 'user_already_exists' || error?.code === 'email_exists') {
+      return { needsVerification: true }
+    }
+    if (error) throw error
+
+    return { needsVerification: !auth.session }
+  }
+)
+
+/**
+ * Sign in.
+ * - 20 attempts / 5 min per IP.
+ * - 5 failed attempts / 15 min per account, then locked for the rest of the
+ *   window (checked before contacting Supabase, so a locked account costs no
+ *   Auth call). A successful sign-in clears the counter.
+ * - One error message for "no such user" and "wrong password".
+ */
+export const signInWithEmail = defineAction(
+  {
+    name: 'signInWithEmail',
+    input: SignInSchema,
+    access: 'public',
+    rateLimit: (_input, { ip }) => [{ key: `login:ip:${ip}`, max: 20, windowSeconds: 5 * MIN }],
+  },
+  async (data, { db }) => {
+    await check(failedLogins(data.email))
+
+    const { data: auth, error } = await db.auth.signInWithPassword({
+      email: data.email,
+      password: data.password,
+      options: { captchaToken: data.captchaToken },
+    })
+
     if (error) {
-      return { success: false, error: error.message }
+      // Suspended accounts are banned in Supabase Auth (setUserSuspended).
+      if (error.code === 'user_banned') throw new ForbiddenError(SUSPENDED_MESSAGE)
+      if (error.code === 'invalid_credentials' || (!error.code && error.status === 400)) {
+        await record(failedLogins(data.email))
+        throw new ValidationError('Incorrect email or password.')
+      }
+      throw error // rate limits, unconfirmed email, captcha failures keep their messages
     }
 
-    // Create profile for new user if it doesn't exist
-    if (authData.user) {
-      const profilesRepo = new ProfilesRepository()
-      const existingProfile = await profilesRepo.findByUserId(authData.user.id)
+    await reset(failedLogins(data.email).key)
 
-      if (!existingProfile) {
-        await profilesRepo.create({
-          user_id: authData.user.id,
-          full_name: data.full_name,
-          city: data.city || 'Bengaluru',
-          locality: data.locality || null,
-        })
+    // Second gate for accounts suspended without an Auth ban (e.g. set
+    // directly in the database): end the new session immediately.
+    const status = await getAccountStatus(db, auth.user.id)
+    if (!status.active) {
+      await db.auth.signOut({ scope: 'local' })
+      throw new ForbiddenError(SUSPENDED_MESSAGE)
+    }
+
+    return { needsOnboarding: !status.onboarded && status.role === 'tenant', isAdmin: status.role === 'admin' }
+  }
+)
+
+/** Account role, suspension and onboarding state in one query. */
+async function getAccountStatus(db: Db, userId: string) {
+  const { data } = await db
+    .from('users')
+    .select('role, is_active, profiles(onboarded_at)')
+    .eq('id', userId)
+    .maybeSingle()
+  const profile = Array.isArray(data?.profiles) ? data.profiles[0] : data?.profiles
+  return {
+    active: data?.is_active !== false,
+    role: (data?.role ?? 'tenant') as string,
+    onboarded: !!profile?.onboarded_at,
+  }
+}
+
+const OAuthInput = z.object({ provider: z.enum(['google', 'facebook']), next: SafePath.optional() })
+
+// Which social providers are switched on in Supabase. Cached for a minute so
+// it costs at most one small request per minute, not one per click.
+let providerCache: { at: number; enabled: Record<string, boolean> } | null = null
+
+async function isProviderEnabled(provider: string): Promise<boolean> {
+  if (!providerCache || Date.now() - providerCache.at > 60_000) {
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, {
+        headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY! },
+        cache: 'no-store',
+      })
+      const settings = await res.json()
+      providerCache = { at: Date.now(), enabled: settings.external ?? {} }
+    } catch {
+      return true // can't tell; let Supabase decide
+    }
+  }
+  return providerCache.enabled[provider] === true
+}
+
+async function oauthUrl(db: Db, provider: 'google' | 'facebook', next?: string) {
+  // Without this check a disabled provider sends the user to a raw Supabase
+  // error page ("Unsupported provider: provider is not enabled").
+  if (!(await isProviderEnabled(provider))) {
+    const name = provider === 'google' ? 'Google' : 'Facebook'
+    throw new ValidationError(`${name} sign-in isn't available yet. Please use email for now.`)
+  }
+
+  // Builds the provider URL locally and stores the PKCE verifier cookie that
+  // /auth/callback needs. PKCE binds the returned code to this browser, so a
+  // code intercepted elsewhere can't be redeemed.
+  const { data, error } = await db.auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo: callbackUrl(next),
+      ...(provider === 'google' && { queryParams: { access_type: 'offline', prompt: 'consent' } }),
+    },
+  })
+  if (error) throw error
+  return { url: data.url as string }
+}
+
+/** One endpoint for every social provider. The provider is validated against a fixed list. */
+export const signInWithProvider = defineAction(
+  {
+    name: 'signInWithProvider',
+    input: OAuthInput,
+    access: 'public',
+    rateLimit: (_input, { ip }) => [{ key: `oauth:ip:${ip}`, max: 30, windowSeconds: 5 * MIN }],
+  },
+  async ({ provider, next }, { db }) => oauthUrl(db, provider, next)
+)
+
+/** Sign out of this device only (the SDK default would sign out every device). */
+export const signOut = defineAction(
+  { name: 'signOut', input: z.void(), access: 'public' },
+  async (_input, { db }) => {
+    const { error } = await db.auth.signOut({ scope: 'local' })
+    if (error) throw error
+    return null
+  }
+)
+
+/**
+ * Always answers the same way for a well-formed email, so the form can't be
+ * used to discover registered addresses. 5 requests / hour per IP and
+ * 3 / hour per email.
+ */
+export const requestPasswordReset = defineAction(
+  {
+    name: 'requestPasswordReset',
+    input: ResetPasswordSchema,
+    access: 'public',
+    rateLimit: ({ email }, { ip }) => [
+      { key: `reset:ip:${ip}`, max: 5, windowSeconds: HOUR },
+      { key: key('reset:email', email), max: 3, windowSeconds: HOUR },
+    ],
+  },
+  async (data, { db }) => {
+    const { error } = await db.auth.resetPasswordForEmail(data.email, {
+      redirectTo: callbackUrl('/reset-password'),
+      captchaToken: data.captchaToken,
+    })
+    if (error?.status === 429 || error?.code === 'captcha_failed') throw error
+    if (error) console.warn('[action:requestPasswordReset]', error.code ?? error.message)
+    return { message: 'If an account exists for that email, a reset link is on its way.' }
+  }
+)
+
+/** A session that came from a password-reset email link within the last 15 minutes. */
+function isRecentRecovery(amr: { method: string; timestamp: number }[]) {
+  const recovery = amr.find((e) => e.method === 'recovery' || e.method === 'otp')
+  return !!recovery && Date.now() / 1000 - recovery.timestamp < 15 * MIN
+}
+
+/**
+ * Change password.
+ * - From a reset link (recovery session ≤ 15 min old): no current password needed.
+ * - Otherwise the current password is required, so a hijacked session or an
+ *   unlocked laptop can't be used to take over the account.
+ * - Afterwards every other session (other phones, laptops) is signed out.
+ */
+export const updatePassword = defineAction(
+  {
+    name: 'updatePassword',
+    input: UpdatePasswordSchema,
+    rateLimit: (_input, { user }) => [{ key: `pwchange:user:${user!.id}`, max: 5, windowSeconds: HOUR }],
+  },
+  async (data, { db, user }) => {
+    if (!isRecentRecovery(user.amr)) {
+      if (!data.currentPassword || !user.email) {
+        throw new ValidationError('Enter your current password.')
+      }
+      const { error } = await db.auth.signInWithPassword({
+        email: user.email,
+        password: data.currentPassword,
+      })
+      if (error) {
+        await record(failedLogins(user.email))
+        throw new ValidationError('Current password is incorrect.')
       }
     }
 
-    const needsVerification = !authData.session // Email confirmation enabled in Supabase
+    const { error } = await db.auth.updateUser({ password: data.password })
+    if (error) throw error
 
-    return {
-      success: true,
-      data: {
-        user: authData.user,
-        needsVerification,
-      },
-    }
-  } catch (error: any) {
-    if (error instanceof z.ZodError) {
-      return { success: false, error: error.issues[0].message }
-    }
-    return { success: false, error: error.message || 'Sign up failed' }
+    const { error: signOutError } = await db.auth.signOut({ scope: 'others' })
+    if (signOutError) console.warn('[action:updatePassword] could not end other sessions', signOutError.message)
+
+    return { message: 'Password updated. You have been signed out on other devices.' }
   }
-}
-
-// ============================================
-// SIGN IN WITH EMAIL
-// ============================================
-
-export async function signInWithEmail(
-  input: z.infer<typeof SignInSchema>
-): Promise<AuthActionResponse<{ user: any }>> {
-  try {
-    const data = SignInSchema.parse(input)
-    const supabase = await createClient()
-
-    const { data: authData, error } = await supabase.auth.signInWithPassword({
-      email: data.email,
-      password: data.password,
-    })
-
-    if (error) {
-      return { success: false, error: error.message }
-    }
-
-    return {
-      success: true,
-      data: { user: authData.user },
-    }
-  } catch (error: any) {
-    if (error instanceof z.ZodError) {
-      return { success: false, error: error.issues[0].message }
-    }
-    return { success: false, error: error.message || 'Sign in failed' }
-  }
-}
-
-// ============================================
-// SIGN IN WITH GOOGLE
-// ============================================
-
-export async function signInWithGoogle(
-  redirectTo?: string
-): Promise<AuthActionResponse<{ url: string }>> {
-  try {
-    const supabase = await createClient()
-
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: redirectTo || `${SITE_URL}/auth/callback`,
-        queryParams: {
-          access_type: 'offline',
-          prompt: 'consent',
-        },
-      },
-    })
-
-    if (error) {
-      return { success: false, error: error.message }
-    }
-
-    return {
-      success: true,
-      data: { url: data.url! },
-    }
-  } catch (error: any) {
-    return { success: false, error: error.message || 'Google sign in failed' }
-  }
-}
-
-// ============================================
-// SIGN IN WITH FACEBOOK
-// ============================================
-
-export async function signInWithFacebook(
-  redirectTo?: string
-): Promise<AuthActionResponse<{ url: string }>> {
-  try {
-    const supabase = await createClient()
-
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: 'facebook',
-      options: {
-        redirectTo: redirectTo || `${SITE_URL}/auth/callback`,
-      },
-    })
-
-    if (error) {
-      return { success: false, error: error.message }
-    }
-
-    return {
-      success: true,
-      data: { url: data.url! },
-    }
-  } catch (error: any) {
-    return { success: false, error: error.message || 'Facebook sign in failed' }
-  }
-}
-
-// ============================================
-// SIGN OUT
-// ============================================
-
-export async function signOut(): Promise<AuthActionResponse> {
-  try {
-    const supabase = await createClient()
-    const { error } = await supabase.auth.signOut()
-
-    if (error) {
-      return { success: false, error: error.message }
-    }
-
-    return { success: true, data: null }
-  } catch (error: any) {
-    return { success: false, error: error.message || 'Sign out failed' }
-  }
-}
-
-// ============================================
-// GET CURRENT SESSION
-// ============================================
-
-export async function getCurrentSession() {
-  try {
-    const supabase = await createClient()
-    const { data: { session }, error } = await supabase.auth.getSession()
-
-    if (error) {
-      return { success: false, error: error.message }
-    }
-
-    return { success: true, data: { session } }
-  } catch (error: any) {
-    return { success: false, error: error.message || 'Failed to get session' }
-  }
-}
-
-// ============================================
-// REQUEST PASSWORD RESET
-// ============================================
-
-export async function requestPasswordReset(
-  input: z.infer<typeof ResetPasswordSchema>
-): Promise<AuthActionResponse> {
-  try {
-    const data = ResetPasswordSchema.parse(input)
-    const supabase = await createClient()
-
-    const { error } = await supabase.auth.resetPasswordForEmail(data.email, {
-      redirectTo: `${SITE_URL}/auth/reset-password`,
-    })
-
-    if (error) {
-      return { success: false, error: error.message }
-    }
-
-    return { success: true, data: { message: 'Password reset email sent' } }
-  } catch (error: any) {
-    if (error instanceof z.ZodError) {
-      return { success: false, error: error.issues[0].message }
-    }
-    return { success: false, error: error.message || 'Password reset request failed' }
-  }
-}
-
-// ============================================
-// UPDATE PASSWORD
-// ============================================
-
-export async function updatePassword(
-  input: z.infer<typeof UpdatePasswordSchema>
-): Promise<AuthActionResponse> {
-  try {
-    const data = UpdatePasswordSchema.parse(input)
-    const supabase = await createClient()
-
-    const { error } = await supabase.auth.updateUser({
-      password: data.password,
-    })
-
-    if (error) {
-      return { success: false, error: error.message }
-    }
-
-    return { success: true, data: { message: 'Password updated successfully' } }
-  } catch (error: any) {
-    if (error instanceof z.ZodError) {
-      return { success: false, error: error.issues[0].message }
-    }
-    return { success: false, error: error.message || 'Password update failed' }
-  }
-}
+)

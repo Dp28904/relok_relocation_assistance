@@ -5,49 +5,56 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
   error?: string;
   helperText?: string;
   icon?: React.ReactNode;
+  /** Element on the right inside the field (e.g. a Show/Hide button). */
+  trailing?: React.ReactNode;
 }
 
+const fieldBase =
+  'h-10 rounded-lg border border-line bg-white px-3 text-sm text-ink placeholder:text-faint ' +
+  'transition-colors hover:border-line-strong focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 ' +
+  'disabled:bg-canvas disabled:text-faint';
+
+/** Text inputs: full width of their container. */
+export const inputClasses = `w-full ${fieldBase}`;
+
+/** Dropdown filters: sized to their content. */
+export const selectClasses = `${fieldBase} pr-8 cursor-pointer`;
+
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, helperText, icon, className = '', id, disabled, ...props }, ref) => {
-    const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
+  ({ label, error, helperText, icon, trailing, className = '', id, ...props }, ref) => {
+    const generatedId = React.useId();
+    const inputId = id || generatedId;
+    const describedBy = error ? `${inputId}-error` : helperText ? `${inputId}-help` : undefined;
 
     return (
-      <div className="w-full flex flex-col gap-1">
+      <div className="flex w-full flex-col gap-1.5">
         {label && (
-          <label htmlFor={inputId} className="text-xs font-semibold text-[#475569]">
+          <label htmlFor={inputId} className="text-sm font-medium text-ink">
             {label}
           </label>
         )}
-        <div className="relative w-full">
+        <div className="relative">
           {icon && (
-            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
-              {icon}
-            </div>
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint">{icon}</span>
           )}
           <input
             id={inputId}
             ref={ref}
-            disabled={disabled}
-            aria-invalid={!!error}
-            aria-describedby={
-              error ? `${inputId}-error` : helperText ? `${inputId}-helper` : undefined
-            }
-            className={`w-full h-11 bg-white border rounded-lg text-sm px-3.5 ${
-              icon ? 'pl-10' : ''
-            } focus:outline-none focus:ring-2 transition-all duration-200 text-[#0F172A] font-medium placeholder-[#9CA3AF] ${
-              error
-                ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
-                : 'border-[#E5E7EB] focus:border-[#128A4E] focus:ring-[#128A4E]/20'
-            } ${disabled ? 'bg-gray-50 text-gray-400 cursor-not-allowed' : ''} ${className}`}
+            aria-invalid={!!error || undefined}
+            aria-describedby={describedBy}
+            className={`${inputClasses} ${icon ? 'pl-9' : ''} ${trailing ? 'pr-16' : ''} ${
+              error ? 'border-danger focus:border-danger focus:ring-danger/15' : ''
+            } ${className}`}
             {...props}
           />
+          {trailing && <span className="absolute right-2 top-1/2 -translate-y-1/2">{trailing}</span>}
         </div>
         {error ? (
-          <p id={`${inputId}-error`} className="text-xs font-semibold text-red-600 mt-0.5">
+          <p id={`${inputId}-error`} className="text-xs text-danger">
             {error}
           </p>
         ) : helperText ? (
-          <p id={`${inputId}-helper`} className="text-xs text-[#6B7280] mt-0.5">
+          <p id={`${inputId}-help`} className="text-xs text-muted">
             {helperText}
           </p>
         ) : null}
@@ -55,5 +62,18 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     );
   }
 );
-
 Input.displayName = 'Input';
+
+/** Inline error/notice box for forms. */
+export function FormAlert({ children, tone = 'error' }: { children: React.ReactNode; tone?: 'error' | 'success' | 'info' }) {
+  const styles = {
+    error: 'border-red-200 bg-danger-soft text-danger',
+    success: 'border-brand/20 bg-brand-soft text-brand-ink',
+    info: 'border-line bg-canvas text-body',
+  }[tone];
+  return (
+    <div role={tone === 'error' ? 'alert' : 'status'} className={`rounded-lg border px-3 py-2.5 text-sm ${styles}`}>
+      {children}
+    </div>
+  );
+}

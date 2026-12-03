@@ -1,113 +1,131 @@
 "use client";
 
 import React from 'react';
-import { usePostingWizard } from '../hooks/usePostingWizard';
-import { WizardLayout } from './WizardLayout';
-import { PropertyInfoStep } from './PropertyInfoStep';
-import { PropertyDetailsStep } from './PropertyDetailsStep';
-import { RoommatePreferenceStep } from './RoommatePreferenceStep';
-import { LocationStep } from './LocationStep';
-import { PhotoUploadStep } from './PhotoUploadStep';
-import { ReviewStep } from './ReviewStep';
+import { Check } from 'lucide-react';
+import { usePostingWizard, type Step } from '../hooks/usePostingWizard';
+import { problems } from '../lib/form';
+import { PageHeader } from '@/components/layout/PageContainer';
+import { Button } from '@/components/ui/Button';
+import { BasicsStep, DetailsStep, LocationStep, PlaceStep, PreferencesStep } from './Steps';
+import { PhotoStep } from './PhotoStep';
+import { PublishedView, ReviewStep } from './ReviewStep';
 
-export function PostingWizard() {
-  const {
-    currentStep,
-    formData,
-    updateFormData,
-    isStepValid,
-    nextStep,
-    prevStep,
-    goToStep,
-    resetForm,
-    publishListing,
-    isPublishing,
-    error,
-  } = usePostingWizard();
+const STEPS: { id: Exclude<Step, 'published'>; title: string; hint: string }[] = [
+  { id: 1, title: 'Basics', hint: 'What it is, rent and dates' },
+  { id: 2, title: 'The place', hint: 'Sharing, bathroom, meals, bills' },
+  { id: 3, title: 'Details', hint: 'Description and amenities' },
+  { id: 4, title: 'Rules', hint: 'Who can stay, house rules' },
+  { id: 5, title: 'Location', hint: 'City, area and address' },
+  { id: 6, title: 'Photos', hint: 'As many as you like' },
+  { id: 'review', title: 'Review', hint: 'Check and publish' },
+];
 
-  const isCurrentStepValid =
-    typeof currentStep === 'number' ? isStepValid(currentStep) : true;
+/**
+ * Post a room. Only the monthly rent and the area are required; everything
+ * else is optional and free-form. Photos have no limit.
+ */
+export function PostingWizard({ postedBy }: { postedBy?: 'owner' | 'tenant' }) {
+  const w = usePostingWizard(postedBy ? { postedBy } : {});
+  const { step, form, update } = w;
+
+  if (step === 'published') {
+    return (
+      <div className="rounded-xl border border-line bg-white">
+        <PublishedView listingId={w.listingId} photoCount={form.photos.filter((p) => p.url).length} onAnother={w.reset} />
+      </div>
+    );
+  }
+
+  const index = STEPS.findIndex((s) => s.id === step);
+  const current = STEPS[index];
+  const issue = problems(form).find((p) => p.step === step);
+  // Once the listing exists, only the review step (photo retry) is available.
+  const frozen = !!w.listingId;
+  const go = (to: Step) => !frozen && w.setStep(to);
 
   return (
-    <WizardLayout
-      currentStep={currentStep}
-      onGoToStep={goToStep}
-      isStepValid={isStepValid}
-    >
-      {currentStep === 1 && (
-        <PropertyInfoStep
-          formData={formData}
-          updateFormData={updateFormData}
-          onNext={nextStep}
-          isValid={isCurrentStepValid}
-        />
-      )}
+    <>
+      <PageHeader
+        title="Post a room"
+        description="Only the rent and the area are required. Write everything else however you like, and add as many photos as you want."
+      />
 
-      {currentStep === 2 && (
-        <PropertyDetailsStep
-          formData={formData}
-          updateFormData={updateFormData}
-          onNext={nextStep}
-          onPrev={prevStep}
-          isValid={isCurrentStepValid}
-        />
-      )}
+      <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+        <nav aria-label="Steps" className="lg:sticky lg:top-6 lg:self-start">
+          <ol className="flex gap-1 overflow-x-auto lg:flex-col">
+            {STEPS.map((s, i) => {
+              const active = s.id === step;
+              const done = i < index;
+              return (
+                <li key={s.id} className="shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => go(s.id)}
+                    disabled={frozen && !active}
+                    aria-current={active ? 'step' : undefined}
+                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left cursor-pointer disabled:cursor-default ${
+                      active ? 'bg-brand-soft' : 'hover:bg-white'
+                    }`}
+                  >
+                    <span
+                      className={`flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${
+                        done ? 'border-brand bg-brand text-white' : active ? 'border-brand text-brand-ink' : 'border-line-strong text-muted'
+                      }`}
+                    >
+                      {done ? <Check className="size-3.5" aria-hidden /> : i + 1}
+                    </span>
+                    <span className="min-w-0">
+                      <span className={`block text-sm font-medium ${active ? 'text-brand-ink' : 'text-ink'}`}>{s.title}</span>
+                      <span className="hidden truncate text-xs text-muted lg:block">{s.hint}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
 
-      {currentStep === 3 && (
-        <RoommatePreferenceStep
-          formData={formData}
-          updateFormData={updateFormData}
-          onNext={nextStep}
-          onPrev={prevStep}
-          isValid={isCurrentStepValid}
-        />
-      )}
+        <section className="rounded-xl border border-line bg-white p-5 sm:p-6">
+          <h2 className="text-lg font-semibold text-ink">{current.title}</h2>
+          <p className="mb-6 text-sm text-muted">{current.hint}</p>
 
-      {currentStep === 4 && (
-        <LocationStep
-          formData={formData}
-          updateFormData={updateFormData}
-          onNext={nextStep}
-          onPrev={prevStep}
-          isValid={isCurrentStepValid}
-        />
-      )}
+          {step === 1 && <BasicsStep form={form} update={update} />}
+          {step === 2 && <PlaceStep form={form} update={update} />}
+          {step === 3 && <DetailsStep form={form} update={update} />}
+          {step === 4 && <PreferencesStep form={form} update={update} />}
+          {step === 5 && <LocationStep form={form} update={update} />}
+          {step === 6 && (
+            <PhotoStep photos={form.photos} onAdd={w.addPhotos} onRemove={w.removePhoto} onCover={w.makeCover} locked={w.busy} />
+          )}
+          {step === 'review' && (
+            <ReviewStep
+              form={form}
+              onEdit={go}
+              onPublish={w.publish}
+              onFinish={w.finishWithoutFailed}
+              busy={w.busy}
+              error={w.error}
+              progress={w.progress}
+              listingId={w.listingId}
+            />
+          )}
 
-      {currentStep === 5 && (
-        <PhotoUploadStep
-          formData={formData}
-          updateFormData={updateFormData}
-          onNext={() => goToStep('review')}
-          onPrev={prevStep}
-          isValid={isCurrentStepValid}
-        />
-      )}
-
-      {currentStep === 'review' && (
-        <ReviewStep
-          formData={formData}
-          onEditStep={goToStep}
-          onPrev={() => goToStep(5)}
-          onPublish={publishListing}
-          onReset={resetForm}
-          isPublishing={isPublishing}
-          isPublished={false}
-          error={error}
-        />
-      )}
-
-      {currentStep === 'published' && (
-        <ReviewStep
-          formData={formData}
-          onEditStep={goToStep}
-          onPrev={() => goToStep(5)}
-          onPublish={publishListing}
-          onReset={resetForm}
-          isPublishing={isPublishing}
-          isPublished={true}
-          error={error}
-        />
-      )}
-    </WizardLayout>
+          {step !== 'review' && (
+            <div className="mt-8 flex items-center justify-between gap-3 border-t border-line pt-4">
+              <Button variant="ghost" fullWidth={false} disabled={index === 0} onClick={() => go(STEPS[index - 1].id)}>
+                Back
+              </Button>
+              <div className="flex items-center gap-3">
+                {issue && <span className="hidden text-sm text-muted sm:block">{issue.message}</span>}
+                <Button fullWidth={false} disabled={!!issue} onClick={() => go(STEPS[index + 1].id)}>
+                  {step === 6 ? (form.photos.length ? 'Review' : 'Skip photos and review') : 'Continue'}
+                </Button>
+              </div>
+            </div>
+          )}
+          {step !== 'review' && issue && <p className="mt-2 text-sm text-muted sm:hidden">{issue.message}</p>}
+        </section>
+      </div>
+    </>
   );
 }

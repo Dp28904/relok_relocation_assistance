@@ -1,18 +1,6 @@
-"use client";
-
+// The app has no global client providers today. This stays as the one place to add them.
 import React from 'react';
-import { ThemeProvider } from './ThemeProvider';
-import { QueryProvider } from './QueryProvider';
-import { ToastProvider } from './ToastProvider';
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
-  return (
-    <ThemeProvider>
-      <QueryProvider>
-        <ToastProvider>{children}</ToastProvider>
-      </QueryProvider>
-    </ThemeProvider>
-  );
+  return <>{children}</>;
 }
-
-export { ThemeProvider, QueryProvider, ToastProvider };

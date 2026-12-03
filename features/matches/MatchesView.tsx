@@ -1,0 +1,103 @@
+"use client";
+
+import React, { useMemo, useState } from 'react';
+import { Info, Users } from 'lucide-react';
+import { searchRoommates } from '@/actions/profile.actions';
+import { useServerData } from '@/hooks/useServerData';
+import { PageHeader } from '@/components/layout/PageContainer';
+import { EmptyState, Skeleton } from '@/components/common/EmptyState';
+import { ButtonLink } from '@/components/ui/Button';
+import { SearchInput } from '@/components/ui/SearchInput';
+import { selectClasses } from '@/components/ui/Input';
+import { CITIES } from '@/lib/format';
+import { RoommateCard } from '@/features/marketplace/components/RoommateCard';
+import { DEFAULT_CITY } from '@/lib/cities';
+
+
+/** People looking for a roommate, best fit first, with the reasons for each score. */
+export function MatchesView() {
+  const [city, setCity] = useState<string>(DEFAULT_CITY);
+  const [minScore, setMinScore] = useState(0);
+  const [query, setQuery] = useState('');
+
+  const { data, isLoading, error } = useServerData(() => searchRoommates({ city, limit: 50 }), [city]);
+  const people = data?.items ?? [];
+  const scored = people.some((p) => p.match?.score != null);
+
+  const q = query.trim().toLowerCase();
+  const visible = useMemo(
+    () =>
+      people.filter(
+        (p) =>
+          (!minScore || (p.match?.score ?? 0) >= minScore) &&
+          (!q || `${p.name} ${p.occupation} ${p.locality ?? ''}`.toLowerCase().includes(q))
+      ),
+    [people, minScore, q]
+  );
+
+  return (
+    <>
+      <PageHeader
+        title="Matches"
+        description="People looking for a roommate, ranked by how well your budget, food, smoking and tidiness preferences fit theirs."
+      />
+
+      {!isLoading && people.length > 0 && !scored && (
+        <div className="flex flex-col gap-3 rounded-xl border border-line bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex gap-2 text-sm text-body">
+            <Info className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+            Add your preferences to see a match score for each person, and why.
+          </p>
+          <ButtonLink href="/profile" variant="secondary" size="sm">
+            Add preferences
+          </ButtonLink>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3 rounded-xl border border-line bg-white p-3 sm:flex-row">
+        <SearchInput value={query} onChange={setQuery} placeholder="Search by name, job or area" className="flex-1" />
+        <div className="flex gap-2">
+          <select aria-label="City" value={city} onChange={(e) => setCity(e.target.value)} className={selectClasses}>
+            {CITIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Minimum match"
+            value={minScore}
+            onChange={(e) => setMinScore(Number(e.target.value))}
+            className={selectClasses}
+            disabled={!scored}
+          >
+            <option value={0}>Any match</option>
+            <option value={50}>50% or more</option>
+            <option value={70}>70% or more</option>
+            <option value={85}>85% or more</option>
+          </select>
+        </div>
+      </div>
+
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+
+      {isLoading && !data ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-48" />
+          ))}
+        </div>
+      ) : visible.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {visible.map((p) => (
+            <RoommateCard key={p.id} roommate={p} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={Users}
+          title={people.length ? 'No one matches these filters' : `No one is looking in ${city} yet`}
+          description={people.length ? 'Lower the minimum match or clear the search.' : 'Try another city. New people join every day.'}
+        />
+      )}
+    </>
+  );
+}

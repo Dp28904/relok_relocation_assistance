@@ -1,232 +1,121 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
-import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import { defineAction } from '@/lib/server/action'
+import { invalidateViewer } from '@/lib/viewer'
+import type { MyResidence } from '@/lib/types/owner'
 import { ProfilesRepository } from '@/lib/repositories/profiles.repository'
-import { requireAuth } from '@/lib/auth'
-import { 
-  ProfileUpdateSchema, 
-  UserPreferencesSchema, 
-  HouseRulesSchema 
+import { PropertiesRepository } from '@/lib/repositories/properties.repository'
+import { FavoritesRepository } from '@/lib/repositories/favorites.repository'
+import { ModerationRepository } from '@/lib/repositories/moderation.repository'
+import { findRoommateCards } from '@/lib/services/marketplace'
+import { one, toRoomListing } from '@/lib/mappers'
+import { City, NoInput, Paging, StorageUrl } from '@/lib/validators/common'
+import {
+  GenderPreferenceSchema,
+  HouseRulesSchema,
+  ProfileUpdateSchema,
+  UserPreferencesSchema,
 } from '@/lib/validators/schemas'
-import { STORAGE_BUCKETS } from '@/lib/constants'
-import { ProfileActionResponse } from '@/types'
 
-// ============================================
-// GET PROFILE (current user + preferences + house rules)
-// ============================================
-
-export async function getProfile() {
-  try {
-    const user = await requireAuth()
-    const repo = new ProfilesRepository()
-
-    const profile = await repo.findByUserId(user.id)
-    if (!profile) {
-      return { success: false, error: 'Profile not found' }
-    }
-
-    const preferences = await repo.getPreferences(profile.id)
-    const houseRules = await repo.getHouseRules(profile.id)
-
+/**
+ * Everything the Profile screen shows, in ONE request: profile, preferences, house rules,
+ * the member's own listings, saved rooms, email setting and blocked people.
+ * Replaces five endpoints. Next.js runs a browser's server-action calls one after another,
+ * so five calls were five sequential round trips; the queries below run in parallel.
+ */
+export const getProfileOverview = defineAction(
+  {
+    name: 'getProfileOverview',
+    input: NoInput,
+    rateLimit: (_i, { user }) => [{ key: `read:profile:${user!.id}`, max: 60, windowSeconds: 60 }],
+    rateLimitMode: 'alongside',
+  },
+  async (_input, { db, user }) => {
+    const [details, listings, saved, notifications, blocked, residences, account] = await Promise.all([
+      new ProfilesRepository(db).findWithDetailsByUserId(user.id),
+      new PropertiesRepository(db).findByOwner(user.id, undefined, 50),
+      new FavoritesRepository(db).listSavedListings(user.id),
+      db.from('notification_settings').select('email_messages').eq('user_id', user.id).maybeSingle(),
+      new ModerationRepository(db).listBlocked(user.id),
+      db.rpc('my_residences'),
+      db.from('users').select('role').eq('id', user.id).maybeSingle(),
+    ])
+    const { user_preferences, house_rules, ...profile } = details
     return {
-      success: true,
-      data: {
-        profile,
-        preferences,
-        houseRules,
-      },
+      profile,
+      preferences: one(user_preferences),
+      houseRules: one(house_rules),
+      listings: listings.map((row) => ({ ...toRoomListing(row), status: row.status ?? 'active' })),
+      saved: saved.map((row) => ({ ...toRoomListing(row), isSaved: true })),
+      emailMessages: notifications.data?.email_messages ?? true,
+      blocked,
+      accountType: (account.data?.role === 'owner' ? 'owner' : 'tenant') as 'tenant' | 'owner',
+      residences: (residences.data ?? []) as unknown as MyResidence[],
     }
-  } catch (error: any) {
-    return { success: false, error: error.message || 'Failed to fetch profile' }
   }
-}
+)
 
-// ============================================
-// UPDATE PROFILE
-// ============================================
+// Unanswered form fields arrive as '' or null; treat them as "not provided"
+// so one blank field doesn't fail enum validation for the whole save.
+const dropEmpty = (value: unknown) =>
+  value && typeof value === 'object'
+    ? Object.fromEntries(Object.entries(value).filter(([, v]) => v !== '' && v != null))
+    : value
 
-export async function updateProfile(
-  input: z.infer<typeof ProfileUpdateSchema>
-): Promise<ProfileActionResponse> {
-  try {
-    const user = await requireAuth()
-    const data = ProfileUpdateSchema.parse(input)
+const ProfileBundleSchema = z.object({
+  profile: z
+    .preprocess(dropEmpty, ProfileUpdateSchema.extend({ avatar_url: StorageUrl('avatars').optional() }))
+    .prefault({}),
+  preferences: z.preprocess(dropEmpty, UserPreferencesSchema).optional(),
+  houseRules: z.preprocess(dropEmpty, HouseRulesSchema).optional(),
+  /** Set by the onboarding wizard's final step. */
+  markOnboarded: z.boolean().optional(),
+}).refine(
+  (d) => !d.preferences?.budget_min || !d.preferences?.budget_max || d.preferences.budget_min <= d.preferences.budget_max,
+  { message: 'Minimum budget must not exceed maximum budget', path: ['preferences', 'budget_min'] }
+)
 
-    const repo = new ProfilesRepository()
-    await repo.update(user.id, data)
+/**
+ * Saves profile, preferences and house rules together (onboarding + profile edit).
+ * 2 round trips: profile update (returns id), then both upserts in parallel.
+ * Was 3 separate actions and ~8 sequential round trips.
+ */
+export const saveProfileBundle = defineAction(
+  { name: 'saveProfileBundle', input: ProfileBundleSchema },
+  async (data, { db, user }) => {
+    const repo = new ProfilesRepository(db)
+    const patch = data.markOnboarded
+      ? { ...data.profile, onboarded_at: new Date().toISOString() }
+      : data.profile
 
-    revalidatePath('/profile')
-    revalidatePath('/(app)/profile')
+    const { id: profileId } = await repo.updateByUserId(user.id, patch)
+    invalidateViewer(user.id) // name, photo and city appear in the app shell
 
-    return { success: true, data: null }
-  } catch (error: any) {
-    if (error instanceof z.ZodError) {
-      return { success: false, error: error.issues[0].message }
-    }
-    return { success: false, error: error.message || 'Failed to update profile' }
+    await Promise.all([
+      data.preferences && Object.keys(data.preferences).length > 0
+        ? repo.upsertPreferences(profileId, data.preferences)
+        : null,
+      data.houseRules && Object.keys(data.houseRules).length > 0
+        ? repo.upsertHouseRules(profileId, data.houseRules)
+        : null,
+    ])
+
+    return null
   }
-}
+)
 
-// ============================================
-// UPDATE PREFERENCES
-// ============================================
-
-export async function updatePreferences(
-  input: z.infer<typeof UserPreferencesSchema>
-): Promise<ProfileActionResponse> {
-  try {
-    const user = await requireAuth()
-    const data = UserPreferencesSchema.parse(input)
-
-    const repo = new ProfilesRepository()
-    const profile = await repo.findByUserId(user.id)
-    if (!profile) throw new Error('Profile not found')
-
-    await repo.upsertPreferences(profile.id, data)
-
-    revalidatePath('/profile')
-    revalidatePath('/(app)/profile')
-
-    return { success: true, data: null }
-  } catch (error: any) {
-    if (error instanceof z.ZodError) {
-      return { success: false, error: error.issues[0].message }
-    }
-    return { success: false, error: error.message || 'Failed to update preferences' }
-  }
-}
-
-// ============================================
-// UPDATE HOUSE RULES
-// ============================================
-
-export async function updateHouseRules(
-  input: z.infer<typeof HouseRulesSchema>
-): Promise<ProfileActionResponse> {
-  try {
-    const user = await requireAuth()
-    const data = HouseRulesSchema.parse(input)
-
-    const repo = new ProfilesRepository()
-    const profile = await repo.findByUserId(user.id)
-    if (!profile) throw new Error('Profile not found')
-
-    await repo.upsertHouseRules(profile.id, data)
-
-    revalidatePath('/profile')
-    revalidatePath('/(app)/profile')
-
-    return { success: true, data: null }
-  } catch (error: any) {
-    if (error instanceof z.ZodError) {
-      return { success: false, error: error.issues[0].message }
-    }
-    return { success: false, error: error.message || 'Failed to update house rules' }
-  }
-}
-
-// ============================================
-// UPLOAD AVATAR
-// ============================================
-
-export async function uploadAvatar(
-  file: File
-): Promise<ProfileActionResponse<{ avatarUrl: string }>> {
-  try {
-    const user = await requireAuth()
-    const repo = new ProfilesRepository()
-
-    const supabase = await createClient()
-
-    // Validate file type and size
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
-    if (!allowedTypes.includes(file.type)) {
-      return { success: false, error: 'Invalid file type. Only JPEG, PNG, and WebP are allowed.' }
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      return { success: false, error: 'File size must be less than 5MB' }
-    }
-
-    const fileExt = file.name.split('.').pop()
-    const fileName = `${user.id}/avatar.${fileExt}`
-
-    // Upload to avatars bucket
-    const { error: uploadError } = await supabase.storage
-      .from(STORAGE_BUCKETS.AVATARS)
-      .upload(fileName, file, { upsert: true })
-
-    if (uploadError) throw uploadError
-
-    const { data: urlData } = supabase.storage
-      .from(STORAGE_BUCKETS.AVATARS)
-      .getPublicUrl(fileName)
-
-    const avatarUrl = urlData.publicUrl
-
-    // Update profile with new avatar URL
-    await repo.update(user.id, { avatar_url: avatarUrl })
-
-    revalidatePath('/profile')
-    revalidatePath('/(app)/profile')
-
-    return { success: true, data: { avatarUrl } }
-  } catch (error: any) {
-    return { success: false, error: error.message || 'Avatar upload failed' }
-  }
-}
-
-// ============================================
-// SEARCH ROOMMATES (public)
-// ============================================
-
-export async function searchRoommates(filters: any = {}) {
-  try {
-    const repo = new ProfilesRepository()
-    const result = await repo.findAllActiveProfiles(filters)
-    return { success: true, data: result }
-  } catch (error: any) {
-    return { success: false, error: error.message || 'Roommate search failed' }
-  }
-}
-
-// ============================================
-// ADMIN REPORT MODERATION
-// ============================================
-
-export async function getAllReports() {
-  try {
-    const supabase = (await createClient()) as any
-    const { data, error } = await supabase
-      .from('reports')
-      .select('*')
-      .order('created_at', { ascending: false })
-    
-    if (error) throw error
-    return { success: true, data: data || [] }
-  } catch (error: any) {
-    return { success: false, error: error.message || 'Failed to fetch reports' }
-  }
-}
-
-export async function updateReportStatus(id: string, status: string) {
-  try {
-    const supabase = (await createClient()) as any
-    const { data, error } = await supabase
-      .from('reports')
-      .update({ 
-        status: status as any, 
-        resolved_at: (status === 'resolved' || status === 'rejected') ? new Date().toISOString() : null 
-      })
-      .eq('id', id)
-      .select()
-      .single()
-    
-    if (error) throw error
-    return { success: true, data }
-  } catch (error: any) {
-    return { success: false, error: error.message || 'Failed to update report status' }
-  }
-}
+/** Roommate cards in a city, excluding the viewer. 1 query; paged without COUNT. */
+export const searchRoommates = defineAction(
+  {
+    name: 'searchRoommates',
+    input: Paging.extend({
+      city: City.optional(),
+      gender: GenderPreferenceSchema.optional(),
+    }),
+    rateLimit: (_i, { user }) => [{ key: `read:people:${user!.id}`, max: 60, windowSeconds: 60 }],
+    rateLimitMode: 'alongside',
+  },
+  async ({ city, gender, limit, offset }, { db, user }) =>
+    findRoommateCards(db, user.id, { city, gender }, limit, offset)
+)

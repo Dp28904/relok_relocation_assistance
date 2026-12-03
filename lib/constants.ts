@@ -20,7 +20,6 @@ export const PROPERTY_DEFAULTS = {
 } as const
 
 export const LIMITS = {
-  MAX_PROPERTY_IMAGES: 12,
   MAX_AVATAR_SIZE_MB: 5,
   MAX_PROPERTY_IMAGE_SIZE_MB: 10,
 } as const

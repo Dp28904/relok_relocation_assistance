@@ -1,38 +1,49 @@
 @import "tailwindcss";
 
+/*
+ * Relok design tokens.
+ * One accent (green), slate neutrals, white surfaces, 1px borders.
+ * Use these via Tailwind: bg-brand, text-ink, text-muted, border-line, …
+ */
 @theme {
-  --font-sans: var(--font-inter), "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  
-  --color-primary: #128A4E;
-  --color-primary-hover: #0F7A44;
-  --color-primary-tint: #E8F5EE;
-  --color-text-primary: #0F172A;
-  --color-text-secondary: #6B7280;
-  --color-border-divider: #E5E7EB;
-  --color-error-red: #DC2626;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  --color-brand: #128a4e;
+  --color-brand-hover: #0f7442;
+  --color-brand-soft: #e9f5ee;
+  --color-brand-ink: #0c5c34;
+
+  --color-ink: #0f172a;      /* headings, primary text */
+  --color-body: #334155;     /* paragraph text */
+  --color-muted: #64748b;    /* secondary text */
+  --color-faint: #94a3b8;    /* placeholders, meta */
+  --color-line: #e2e8f0;     /* borders */
+  --color-line-strong: #cbd5e1;
+  --color-canvas: #f8fafc;   /* page background */
+
+  --color-danger: #dc2626;
+  --color-danger-soft: #fef2f2;
+  --color-warn: #b45309;
+  --color-warn-soft: #fffbeb;
 }
 
-/* Base resets & custom scrollbars */
 body {
   font-family: var(--font-sans);
-  background-color: #F8FAFC;
-  color: var(--color-text-primary);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
 }
 
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Visible keyboard focus everywhere, never on mouse click. */
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-line-strong); border-radius: 8px; }
 
-::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
