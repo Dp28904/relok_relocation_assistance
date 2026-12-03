@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { AppProviders } from '@/components/providers';
 import { RegisterServiceWorker } from '@/components/pwa/RegisterServiceWorker';
+import { Analytics } from '@vercel/analytics/next';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -38,6 +39,7 @@ export default function RootLayout({
       <body className="antialiased bg-canvas min-h-screen text-ink selection:bg-brand/30">
         <AppProviders>{children}</AppProviders>
         <RegisterServiceWorker />
+        <Analytics />
       </body>
     </html>
   );
