@@ -86,14 +86,14 @@ describe("access: 'staff' (moderators and admins)", () => {
 });
 
 describe('staffMfaRequired', () => {
-  it('follows the setting, and defaults to on in production only', () => {
+  it('is required only when REQUIRE_STAFF_MFA=on (off by default for now, before launch)', () => {
     vi.stubEnv('REQUIRE_STAFF_MFA', 'on');
     expect(staffMfaRequired()).toBe(true);
     vi.stubEnv('REQUIRE_STAFF_MFA', 'OFF');
     expect(staffMfaRequired()).toBe(false);
     vi.stubEnv('REQUIRE_STAFF_MFA', '');
     vi.stubEnv('NODE_ENV', 'production');
-    expect(staffMfaRequired()).toBe(true);
+    expect(staffMfaRequired()).toBe(false);
     vi.stubEnv('NODE_ENV', 'development');
     expect(staffMfaRequired()).toBe(false);
   });

@@ -55,7 +55,7 @@ Set these in Vercel → Project → Settings → Environment Variables (Producti
 | `TRUSTED_PROXY_HOPS` | yes | `1` on Vercel |
 | `WEBHOOK_SECRET` | for email | `openssl rand -hex 24` |
 | `CRON_SECRET` | **yes** | `openssl rand -hex 24`. Vercel sends it as `Authorization: Bearer …` to the daily job that pauses listings nobody confirmed for 30 days and sends the reminders (`vercel.json` already schedules it). Without it the job answers 401 and stale listings pile up. |
-| `REQUIRE_STAFF_MFA` | no | Leave unset: two-step verification is required for admins and moderators in production. `off` is for development only |
+| `REQUIRE_STAFF_MFA` | no | **Currently off unless set to `on`** (turned off before launch at the owner's request). Set `on` before real users arrive, together with the database setting `require_staff_mfa` = `on` |
 | `RESEND_API_KEY`, `EMAIL_FROM` | for email | Verify your sending domain in Resend first |
 | `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ENVIRONMENT` | recommended | Free tier is enough to start |
 | `SENTRY_AUTH_TOKEN` | optional | Uploads source maps at build time |

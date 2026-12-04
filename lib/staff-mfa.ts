@@ -2,16 +2,15 @@
 // Whether admins and moderators must complete two-step verification (a TOTP code from an
 // authenticator app) before the admin area opens.
 //
-//   REQUIRE_STAFF_MFA=on   always required
-//   REQUIRE_STAFF_MFA=off  never required (local development with the demo accounts)
-//   unset                  required in production, off elsewhere
+//   REQUIRE_STAFF_MFA=on   required
+//   anything else / unset  not required
 //
-// The database has its own switch (private.app_settings 'require_staff_mfa', default ON) that
-// guards the admin SQL functions against direct API calls. Production must leave both on.
+// TEMPORARILY OFF BY DEFAULT (pre-launch, Dec 2026): the owner asked for admin sign-in without the
+// authenticator step for now. Before real users arrive, turn it back on in BOTH places:
+//   1. REQUIRE_STAFF_MFA=on in the host's environment (Vercel → Settings → Environment Variables)
+//   2. update private.app_settings set value = 'on' where key = 'require_staff_mfa';
+// The database switch guards the admin SQL functions against direct API calls; it is off as well.
 
 export function staffMfaRequired(): boolean {
-  const setting = process.env.REQUIRE_STAFF_MFA?.toLowerCase()
-  if (setting === 'on') return true
-  if (setting === 'off') return false
-  return process.env.NODE_ENV === 'production'
+  return process.env.REQUIRE_STAFF_MFA?.toLowerCase() === 'on'
 }
