@@ -2,26 +2,15 @@ import React from 'react';
 import Link from 'next/link';
 import { ShieldCheck } from 'lucide-react';
 import { Logo } from '@/components/layout/Logo';
+import { BRAND, Wordmark } from '@/components/brand/Wordmark';
+import { Blobs, Scene } from '@/components/brand/Scene';
 
-const STEPS = [
-  {
-    title: 'Tell us how you live',
-    text: 'Budget, food habits, smoking and tidiness. Takes about two minutes.',
-  },
-  {
-    title: 'Browse rooms and matches',
-    text: 'Every roommate shows a match score with the reasons behind it.',
-  },
-  {
-    title: 'Message inside Relok',
-    text: 'Chat, visit, and only then decide. Report or block anyone, anytime.',
-  },
-];
+const STEPS = ['Tell us how you live', 'See your matches', 'Chat, visit, decide'];
 
 /**
  * Shared frame for sign-in, sign-up and password screens.
- * Left (desktop only): what Relok is and how it works, in three steps.
- * Right: the form.
+ * Left (desktop): the brand, a small illustrated scene and how Relok works. Right: the form.
+ * Phones get a short brand header above the form instead.
  */
 export function AuthLayout({
   title,
@@ -36,56 +25,83 @@ export function AuthLayout({
   footer?: React.ReactNode;
 }) {
   return (
-    <div className="grid min-h-screen bg-white lg:grid-cols-[1fr_1.1fr]">
-      <aside className="hidden flex-col justify-between border-r border-line bg-canvas px-12 py-10 lg:flex">
-        <Logo href="/" />
+    <div className="grid min-h-screen grid-cols-1 bg-white lg:grid-cols-[1.05fr_1fr]">
+      <aside
+        className="relative hidden flex-col justify-between overflow-hidden px-12 py-10 lg:flex"
+        style={{ background: BRAND.cream }}
+      >
+        <Blobs />
+        <div className="relative">
+          <Logo href="/" size="h-9" />
+        </div>
 
-        <div className="max-w-md">
-          <h2 className="text-3xl font-semibold leading-tight tracking-tight text-ink">
-            Find a room, and a roommate you&apos;ll actually get along with.
+        <div className="relative">
+          <h2 className="max-w-md text-[2.1rem] font-bold leading-[1.15] tracking-tight text-[#0B1F44]">
+            Find a room.
+            <br />
+            Find your <span className="text-[#FF5A5F]">roommate</span>.
           </h2>
-          <ol className="mt-8 space-y-6">
-            {STEPS.map((step, i) => (
-              <li key={step.title} className="flex gap-4">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-line bg-white text-sm font-semibold text-ink">
+          <p className="mt-3 max-w-sm text-[15px] text-[#4A5568]">
+            Rooms and people in Gandhinagar, matched on how you actually live.
+          </p>
+          <div className="mt-10">
+            <Scene />
+          </div>
+          <ol className="mt-10 flex flex-wrap gap-2">
+            {STEPS.map((s, i) => (
+              <li
+                key={s}
+                className="flex items-center gap-2 rounded-full bg-white/80 py-1.5 pl-1.5 pr-3.5 text-[13px] font-medium text-[#0B1F44] shadow-sm ring-1 ring-black/5"
+              >
+                <span
+                  className="flex size-6 items-center justify-center rounded-full text-xs font-bold text-white"
+                  style={{ background: [BRAND.teal, BRAND.orange, BRAND.coral][i] }}
+                >
                   {i + 1}
                 </span>
-                <div>
-                  <p className="text-sm font-semibold text-ink">{step.title}</p>
-                  <p className="mt-0.5 text-sm text-muted">{step.text}</p>
-                </div>
+                {s}
               </li>
             ))}
           </ol>
         </div>
 
-        <p className="flex items-start gap-2 text-xs text-muted">
-          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
-          Relok never asks for payments. Never send a deposit before visiting a room in person.
+        <p className="relative flex items-start gap-2 text-xs text-[#4A5568]">
+          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#06A7B5]" aria-hidden />
+          Never send a deposit before visiting a room in person.
         </p>
       </aside>
 
-      <main className="flex flex-col px-5 py-8 sm:px-10">
-        <div className="lg:hidden">
-          <Logo href="/" />
-        </div>
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
-          {subtitle && <p className="mt-1.5 text-sm text-muted">{subtitle}</p>}
-          <div className="mt-8">{children}</div>
-          {footer && <div className="mt-8 text-center text-sm text-muted">{footer}</div>}
-        </div>
-        <p className="mx-auto max-w-sm text-center text-xs text-faint">
-          By continuing you agree to the{' '}
-          <Link href="/terms" className="underline hover:text-muted">
-            Terms
-          </Link>{' '}
-          and{' '}
-          <Link href="/privacy" className="underline hover:text-muted">
-            Privacy Policy
+      <main className="flex flex-col">
+        {/* Phone header */}
+        <div className="relative overflow-hidden px-5 pb-8 pt-7 lg:hidden" style={{ background: BRAND.cream }}>
+          <Blobs compact />
+          <Link href="/" aria-label="Relok home" className="relative mx-auto block w-fit">
+            <Wordmark className="h-11" />
           </Link>
-          .
-        </p>
+          <p className="relative mt-3 text-center text-sm font-semibold text-[#0B1F44]">
+            Find a room. Find your roommate.
+          </p>
+        </div>
+
+        <div className="flex flex-1 flex-col px-5 pb-8 sm:px-10">
+          <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
+            <h1 className="text-[1.7rem] font-bold tracking-tight text-ink">{title}</h1>
+            {subtitle && <p className="mt-1.5 text-sm text-muted">{subtitle}</p>}
+            <div className="mt-8">{children}</div>
+            {footer && <div className="mt-8 text-center text-sm text-muted">{footer}</div>}
+          </div>
+          <p className="mx-auto max-w-sm text-center text-xs text-faint">
+            By continuing you agree to the{' '}
+            <Link href="/terms" className="underline hover:text-muted">
+              Terms
+            </Link>{' '}
+            and{' '}
+            <Link href="/privacy" className="underline hover:text-muted">
+              Privacy Policy
+            </Link>
+            .
+          </p>
+        </div>
       </main>
     </div>
   );

@@ -8,7 +8,7 @@ await suite('Public visitor', async (t) => {
   const page = await newPage({ label: 'visitor' });
 
   await t.test('landing page explains the product and offers sign-up and sign-in', async () => {
-    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await page.goto(base, { waitUntil: 'load' });
     const x = await text(page);
     t.ok(/Gandhinagar/.test(x), 'mentions Gandhinagar');
     t.ok(/Sign in|Log in/i.test(x) && /Sign up|Get started|Create/i.test(x), 'has sign in and sign up');

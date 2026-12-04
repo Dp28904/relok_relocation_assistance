@@ -48,6 +48,7 @@ body {
 @keyframes relok-pop { from { opacity: 0; transform: translateY(12px) scale(0.96); } to { opacity: 1; transform: none; } }
 @keyframes relok-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes relok-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes relok-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @keyframes relok-ping { 0% { transform: scale(0.7); opacity: 0.55; } 100% { transform: scale(1.9); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
