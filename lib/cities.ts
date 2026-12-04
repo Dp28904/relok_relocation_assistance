@@ -199,6 +199,15 @@ export const isCity = (value: unknown): value is CityName =>
 /** Falls back to the default city for anything we don't operate in. */
 export const asCity = (value: unknown): CityName => (isCity(value) ? value : DEFAULT_CITY);
 
+/**
+ * A city people can browse: a known city that is open. Anything else, including a "coming soon" city
+ * (even when it is on the member's profile or in a link), gives the launch city.
+ */
+export const openCity = (value: unknown): CityName => {
+  const c = asCity(value);
+  return isComingSoon(c) ? DEFAULT_CITY : c;
+};
+
 export const localitiesOf = (city: string) => Object.keys(CITY_DATA[asCity(city)].localities);
 
 /** Localities under their headings ("Sectors", "Areas and nearby"), for dropdowns. A city without headings is one plain list. */

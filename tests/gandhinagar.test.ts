@@ -105,3 +105,20 @@ describe('area-first search in Gandhinagar', () => {
     expect(placeRelativeTo('Gandhinagar', 'Sector 21', 'Near Akshardham').tier).toBe('near');
   });
 });
+
+describe('Explore opens on an open city', () => {
+  it('a coming-soon city (Ahmedabad) or an unknown one gives Gandhinagar', async () => {
+    const { openCity } = await import('@/lib/cities');
+    expect(openCity('Ahmedabad')).toBe('Gandhinagar');
+    expect(openCity('Mumbai')).toBe('Gandhinagar');
+    expect(openCity(undefined)).toBe('Gandhinagar');
+    expect(openCity('Gandhinagar')).toBe('Gandhinagar');
+  });
+
+  it('a link with ?city=Ahmedabad still opens Gandhinagar, without carrying an Ahmedabad area over', async () => {
+    const { exploreStart } = await import('@/features/marketplace/lib/query');
+    const q = (o: Record<string, string>) => (k: string) => o[k];
+    expect(exploreStart(q({ city: 'Ahmedabad', area: 'Satellite' }), { city: 'Gandhinagar', area: null })).toMatchObject({ city: 'Gandhinagar', area: '' });
+    expect(exploreStart(q({}), { city: 'Gandhinagar', area: 'Sector 21' })).toMatchObject({ city: 'Gandhinagar', area: 'Sector 21' });
+  });
+});
