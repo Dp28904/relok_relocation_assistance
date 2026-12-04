@@ -4,6 +4,7 @@ import { MapPin, Wallet } from 'lucide-react';
 import type { RoommateCard as RoommateCardData } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { MatchScore } from '@/components/common/MatchScore';
+import { ROUTINE_LABEL } from '@/lib/living';
 
 /**
  * A person looking for a roommate: who they are, their budget, and how well
@@ -12,10 +13,13 @@ import { MatchScore } from '@/components/common/MatchScore';
 export function RoommateCard({ roommate }: { roommate: RoommateCardData }) {
   const subtitle = [roommate.age > 0 ? `${roommate.age}` : null, roommate.occupation].filter(Boolean).join(' · ');
   const reasons = roommate.match?.reasons ?? [];
+  // Only habits the person actually shared. An unanswered question shows nothing, never a guess.
   const habits = [
-    roommate.dietary === 'Veg' ? 'Vegetarian' : roommate.dietary === 'Non-Veg' ? 'Non-vegetarian' : null,
-    roommate.smoking === 'No Smoking' ? 'Non-smoker' : 'Smoker',
-    roommate.cleanliness === 'Spick & Span' ? 'Very tidy' : 'Moderately tidy',
+    roommate.food === 'Veg' ? 'Vegetarian' : roommate.food === 'Non-Veg' ? 'Non-vegetarian' : roommate.food === 'Both' ? 'Veg or non-veg' : null,
+    roommate.smoking === 'Not Allowed' ? 'Non-smoker' : roommate.smoking === 'Occasional' ? 'Smokes occasionally' : roommate.smoking === 'Allowed' ? 'Smoker' : null,
+    roommate.tidiness == null ? null : roommate.tidiness >= 4 ? 'Very tidy' : roommate.tidiness === 3 ? 'Fairly tidy' : 'Relaxed about tidiness',
+    roommate.routine ? ROUTINE_LABEL[roommate.routine] ?? null : null,
+    roommate.workplace ? `At ${roommate.workplace}` : null,
   ].filter(Boolean) as string[];
 
   return (

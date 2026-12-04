@@ -53,6 +53,12 @@ export interface PreferenceSummary {
   food_preference: Database['public']['Enums']['food_preference'] | null
   smoking_preference: Database['public']['Enums']['smoking_preference'] | null
   cleanliness_level: number | null
+  move_in_date?: string | null
+  daily_routine?: string | null
+  noise_tolerance?: number | null
+  guest_policy?: string | null
+  pets_allowed?: boolean | null
+  workplace?: string | null
 }
 
 /** A person as shown on a roommate card or profile page (see ROOMMATE_SELECT). */

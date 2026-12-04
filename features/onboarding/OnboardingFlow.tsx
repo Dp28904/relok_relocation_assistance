@@ -163,8 +163,9 @@ export function OnboardingFlow({ initialName }: { initialName: string }) {
       setSaving(false);
       return setError(res.error);
     }
-    // Where to go next depends on what they came to do.
-    router.replace(goal === 'own' ? '/post?as=owner' : goal === 'host' ? '/post?as=tenant' : '/home');
+    // Where to go next depends on what they came to do; the mobile number is verified first.
+    const dest = goal === 'own' ? '/post?as=owner' : goal === 'host' ? '/post?as=tenant' : '/home';
+    router.replace(`/verify-phone?next=${encodeURIComponent(dest)}`);
     router.refresh();
   };
 

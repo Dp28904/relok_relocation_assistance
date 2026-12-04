@@ -57,10 +57,8 @@ export function toRoommateCard(profile: RoommateRow, viewer?: MatchPrefs | null)
     name: profile.full_name,
     age: ageFrom(profile.date_of_birth),
     gender: profile.gender === 'Male' || profile.gender === 'Female' ? profile.gender : 'Other',
-    occupation: profile.occupation || 'Professional',
-    education: 'Graduate',
+    occupation: profile.occupation || '', // unknown stays empty: never an invented job
     bio: profile.bio || '',
-    matchPercentage: match.score ?? 0,
     match: { score: match.score, reasons: match.reasons },
     budgetMin: pref.budget_min ?? null,
     budgetMax: pref.budget_max ?? null,
@@ -71,10 +69,13 @@ export function toRoommateCard(profile: RoommateRow, viewer?: MatchPrefs | null)
       pref.budget_min != null && pref.budget_max != null
         ? `₹${Number(pref.budget_min).toLocaleString('en-IN')}–₹${Number(pref.budget_max).toLocaleString('en-IN')}`
         : 'Not shared',
-    sleepSchedule: 'Early Bird',
-    cleanliness: (pref.cleanliness_level ?? 3) > 3 ? 'Spick & Span' : 'Moderate',
-    dietary: pref.food_preference === 'Both' ? 'Any' : pref.food_preference || 'Any',
-    smoking: pref.smoking_preference === 'Allowed' ? 'Okay' : 'No Smoking',
+    // Only what the person actually answered; null means "not shared" and is never shown as a habit.
+    food: pref.food_preference ?? null,
+    smoking: pref.smoking_preference ?? null,
+    tidiness: pref.cleanliness_level ?? null,
+    routine: pref.daily_routine ?? null,
+    workplace: pref.workplace ?? null,
+    moveIn: pref.move_in_date ?? null,
     memberSince: monthYear(profile.created_at),
   }
 }

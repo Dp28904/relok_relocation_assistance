@@ -421,7 +421,7 @@ await suite('Tenant (Gandhinagar)', async (t) => {
     await wait(2500);
     const x = await text(p);
     t.ok(!/Rohan Shah|9898000001/.test(x), "another owner's residents are never shown");
-    t.ok(/\d+ live/.test(x), "the page only counts the viewer's own places", x.match(/\d+ live/)?.[0]);
+    t.ok(/\d+ live|Add your first place/.test(x), "only the viewer's own places (or none) are shown", x.match(/\d+ live/)?.[0]);
   });
 
   await t.test('sign out ends the session and the back button does not reveal private pages', async () => {

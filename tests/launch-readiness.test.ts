@@ -21,7 +21,7 @@ import { appealDecisionEmail, listingPausedEmail, listingReminderEmail, reportOu
 import { navFor } from '@/components/layout/navConfig';
 
 const input = z.object({});
-const tenant = { id: 'u1', role: 'tenant', active: true, moderator: false, aal: 'aal1', amr: [] };
+const tenant = { id: 'u1', role: 'tenant', active: true, moderator: false, aal: 'aal1', amr: [], phone: '919876543210' };
 const moderator = { ...tenant, id: 'u2', moderator: true };
 const admin = { ...tenant, id: 'u3', role: 'admin' };
 

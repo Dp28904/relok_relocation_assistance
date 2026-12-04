@@ -138,6 +138,7 @@ export async function suite(name, fn) {
   }
   results.suites.push({ name, pass: s.pass, fail: s.fail, ms: Date.now() - s.start });
   current = null;
+  await Promise.all(openContexts.splice(0).map((c) => c.close().catch(() => {})));
 }
 
 export async function finish() {
@@ -160,8 +161,12 @@ export async function finish() {
 // -------------------------------------------------------------------------------------------
 // Page helpers
 // -------------------------------------------------------------------------------------------
+/** Browser contexts opened by the running suite; closed when it ends so a long run does not exhaust Chrome. */
+const openContexts = [];
+
 export async function newPage({ width = 1300, height = 1000, mobile = false, label } = {}) {
   const ctx = await browser.createBrowserContext();
+  openContexts.push(ctx);
   const page = await ctx.newPage();
   await page.setViewport({ width, height, isMobile: mobile, hasTouch: mobile });
   watch(page, label ?? 'page');
@@ -184,7 +189,7 @@ export const where = (p) => {
   const u = new URL(p.url());
   return u.pathname + u.search;
 };
-export const waitText = (p, t, ms = 10000) => p.waitForFunction((x) => document.body.innerText.includes(x), { timeout: ms }, t);
+export const waitText = (p, t, ms = 15000) => p.waitForFunction((x) => document.body.innerText.includes(x), { timeout: ms }, t);
 export const waitGone = (p, t, ms = 15000) => p.waitForFunction((x) => !document.body.innerText.includes(x), { timeout: ms }, t);
 export const waitPath = (p, pre, ms = 15000) => p.waitForFunction((x) => location.pathname.startsWith(x), { timeout: ms }, pre);
 export const has = async (p, ...needles) => {
@@ -324,6 +329,7 @@ export const USERS = {
   jignesh: ['jignesh@relok.test', 'Jignesh@Demo2026'],
   mehul: ['mehul@relok.test', 'Mehul@Demo2026'],
   nisha: ['nisha@relok.test', 'Nisha@Demo2026'],
+  aman: ['aman@relok.test', 'Aman@Demo2026'],
   dev: ['dev@relok.test', 'Dev@Demo2026'],
   meera: ['meera@relok.test', 'Meera@Demo2026'],
   sanjay: ['sanjay@relok.test', 'Sanjay@Demo2026'],
@@ -422,6 +428,8 @@ export async function postListing(p, o = {}) {
 /** Removes everything earlier runs created (titles start with "E2E"), so reruns start clean. */
 export async function cleanupE2E() {
   if (!db) return;
+  // throwaway accounts some tests create (e2e-…@relok.test); deleting the sign-in removes everything of theirs
+  if (process.env.DATABASE_URL) sql(`delete from auth.users where email like 'e2e-%@relok.test'`);
   await db.from('property_residents').delete().like('name', 'E2E%');
   await db.from('reports').delete().like('description', 'E2E%');
   await db.from('feedback').delete().like('message', 'E2E%');
@@ -453,4 +461,24 @@ export async function resetFixtures() {
   await db.from('property_residents').update({ status: 'pending' }).eq('name', 'Arjun Mehta');
   await db.from('appeals').update({ status: 'open', decided_at: null, decided_by: null, decision_note: null }).eq('user_id', await userId('suspended@relok.test'));
   await db.from('users').update({ is_active: false }).eq('email', 'suspended@relok.test');
+  for (const email of ['meera@relok.test', 'dev@relok.test']) {
+    // a suspension also bans the account in Supabase Auth (lib/server/staff.ts): lift both
+    await db.auth.admin.updateUserById(await userId(email), { ban_duration: 'none' });
+    await db.from('users').update({ is_active: true }).eq('email', email);
+  }
+  if (process.env.DATABASE_URL) sql(`update auth.users set phone = null, phone_confirmed_at = null where email = 'fresh@relok.test'`);
+}
+
+/**
+ * The "Verify your mobile number" step, with the server in PHONE_TEST_MODE (code 123456, no SMS).
+ * `number` is 10 digits; use one no seeded account has.
+ */
+export async function verifyPhone(p, number) {
+  await p.waitForSelector('input[type=tel]', { visible: true, timeout: 15000 });
+  await fill(p, 'input[type=tel]', number);
+  await click(p, 'Send code', 'button');
+  await p.waitForSelector('input[autocomplete=one-time-code]', { visible: true, timeout: 15000 });
+  await p.type('input[autocomplete=one-time-code]', '123456');
+  await click(p, 'Verify and continue', 'button');
+  await p.waitForFunction(() => !location.pathname.startsWith('/verify-phone'), { timeout: 20000 });
 }

@@ -46,17 +46,21 @@ export interface RoommateCard {
   name: string;
   age: number;
   gender: 'Male' | 'Female' | 'Other';
+  /** Empty when not shared. */
   occupation: string;
-  education: string;
   bio: string;
-  matchPercentage: number;
   photoUrl: string;
   city: string;
   budget: string;
-  sleepSchedule: 'Early Bird' | 'Night Owl';
-  cleanliness: 'Spick & Span' | 'Moderate' | 'Chill';
-  dietary: 'Veg' | 'Non-Veg' | 'Any';
-  smoking: 'No Smoking' | 'Outside Only' | 'Okay';
+  /** What the person answered; null = not shared (never shown as a habit). */
+  food: 'Veg' | 'Non-Veg' | 'Both' | null;
+  smoking: 'Not Allowed' | 'Occasional' | 'Allowed' | null;
+  /** 1–5 */
+  tidiness: number | null;
+  routine: string | null;
+  workplace: string | null;
+  /** YYYY-MM-DD */
+  moveIn: string | null;
   memberSince?: string;
   /** auth user id, used for reports, blocks and messaging. */
   userId?: string;

@@ -369,4 +369,36 @@ FROM (VALUES
 WHERE p.city = 'Gandhinagar' AND p.locality = c.name
   AND p.owner_id IN (SELECT id FROM public.users WHERE email LIKE '%@relok.test');
 
+-- ------------------------------------------------------------------ verified mobile numbers (migration 027)
+-- Every demo account has a verified number so it can open the app; fresh@relok.test does not, so signing in
+-- as them shows the "Verify your mobile number" step. Numbers are 90000 00xxx, in a range no real phone uses here.
+-- Clear first, so re-running (or extra test accounts changing the order) never collides with an old number.
+UPDATE auth.users SET phone = NULL, phone_confirmed_at = NULL WHERE email LIKE '%@relok.test';
+UPDATE auth.users a
+   SET phone = '9190000' || lpad(n.rn::text, 5, '0'), phone_confirmed_at = now() - interval '10 days'
+  FROM (SELECT id, row_number() OVER (ORDER BY email) AS rn FROM auth.users
+         WHERE email LIKE '%@relok.test' AND email NOT LIKE 'e2e-%') n
+ WHERE a.id = n.id AND a.email <> 'fresh@relok.test';
+UPDATE auth.users SET phone = NULL, phone_confirmed_at = NULL WHERE email = 'fresh@relok.test';
+
+-- ------------------------------------------------------------------ more about how people live (migration 027)
+UPDATE public.user_preferences up
+   SET workplace = d.workplace, daily_routine = d.routine, noise_tolerance = d.noise, guest_policy = d.guests,
+       pets_allowed = d.pets, move_in_date = current_date + d.days
+  FROM (VALUES
+    ('karan@relok.test',     'Infocity',                                              'early',    2, 'rarely',    false, 20),
+    ('meera@relok.test',     'Indian Institute of Technology Gandhinagar (IITGN)',    'early',    1, 'rarely',    false, 25),
+    ('dev@relok.test',       'Pandit Deendayal Energy University (PDEU)',             'night',    4, 'often',     true,  10),
+    ('aman@relok.test',      'GIFT City',                                             'early',    2, 'sometimes', false, 30),
+    ('pooja@relok.test',     'Gandhinagar Civil Hospital',                            'shifts',   2, 'rarely',    false, 15),
+    ('tanvi@relok.test',     'GIFT City',                                             'flexible', 3, 'sometimes', true,  35),
+    ('riya@relok.test',      'SG Highway offices',                                    'early',    2, 'rarely',    false, 40),
+    ('arjun@relok.test',     'Indian Institute of Management Ahmedabad (IIMA)',       'night',    4, 'often',     false, 12),
+    ('nisha@relok.test',     'Prahlad Nagar offices',                                 'flexible', 3, 'sometimes', true,  45),
+    ('tenant@relok.test',    'SG Highway offices',                                    'early',    2, 'rarely',    false, 30)
+  ) d(email, workplace, routine, noise, guests, pets, days)
+  JOIN public.users u ON u.email = d.email
+  JOIN public.profiles pr ON pr.user_id = u.id
+ WHERE up.profile_id = pr.id;
+
 COMMIT;

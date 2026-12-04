@@ -18,6 +18,8 @@ export interface AuthUser {
   amr: { method: string; timestamp: number }[]
   /** 'aal2' when the session passed multi-factor authentication. */
   aal?: string
+  /** The verified mobile number ("919876543210"), or undefined. Supabase only puts a number in the token once it is confirmed. */
+  phone?: string
 }
 
 export const SUSPENDED_MESSAGE = 'This account is suspended. Contact safety@relok.in if you think this is a mistake.'
@@ -49,6 +51,7 @@ export async function getAuthUser(db?: Db): Promise<AuthUser | null> {
     moderator: typeof c.user_mod === 'boolean' ? c.user_mod : undefined,
     amr,
     aal: c.aal,
+    phone: typeof c.phone === 'string' && c.phone ? c.phone : undefined,
   }
 
   // Without the Custom Access Token hook the token has no role/status.

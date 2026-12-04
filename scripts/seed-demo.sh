@@ -421,7 +421,7 @@ Demo accounts (development only), sign in at http://localhost:3000/login
   tenant     dev@relok.test           Dev@Demo2026        Gandhinagar, PDEU student
   tenant     fatima@relok.test        Fatima@Demo2026     Ahmedabad, teacher; lists the room in the flat she rents
   tenant     nirav@relok.test         Nirav@Demo2026      no preferences yet ("No score")
-  tenant     fresh@relok.test         Fresh@Demo2026      not onboarded: opens the wizard
+  tenant     fresh@relok.test         Fresh@Demo2026      not onboarded: opens the wizard, then "Verify your mobile number"
   owner      owner@relok.test         Owner@Demo2026      3 listings, 4 residents, a pending request, services
   owner      jignesh@relok.test       Jignesh@Demo2026    4 PG / hostel / flat listings, 3 residents; one asks to be confirmed
   owner      kavita@relok.test        Kavita@Demo2026     Gandhinagar flat + co-living (marked rented)

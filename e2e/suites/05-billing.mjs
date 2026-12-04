@@ -23,6 +23,8 @@ sql(`delete from listing_payments`);
 sql(`delete from properties where owner_id=(select id from users where email='${OWNER}')`);
 sql(`update profiles set onboarded_at=now(), city='Gandhinagar', locality='Sector 21' where user_id=(select id from users where email='${OWNER}')`);
 sql(`update users set role='owner' where email='${OWNER}'`);
+// fresh@relok.test has no verified number in the seed (it shows the phone step); this suite needs one.
+sql(`update auth.users set phone='917000000401', phone_confirmed_at=now() where email='${OWNER}'`);
 
 await suite('Paid listings', async (t) => {
   const o = await newPage({ label: 'owner' });

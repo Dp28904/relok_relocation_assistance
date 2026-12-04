@@ -10,6 +10,13 @@ export interface MatchPrefs {
   smoking_preference?: 'Allowed' | 'Not Allowed' | 'Occasional' | null
   cleanliness_level?: number | null
   city?: string | null
+  /** YYYY-MM-DD */
+  move_in_date?: string | null
+  daily_routine?: string | null
+  noise_tolerance?: number | null
+  guest_policy?: string | null
+  pets_allowed?: boolean | null
+  workplace?: string | null
 }
 
 export interface MatchFactor {
@@ -29,7 +36,15 @@ export interface MatchResult {
   factors: MatchFactor[]
 }
 
-const WEIGHTS = { budget: 30, food: 20, smoking: 20, tidiness: 20, city: 10 }
+const WEIGHTS = {
+  budget: 30, food: 20, smoking: 20, tidiness: 20, city: 10,
+  moveIn: 10, routine: 10, noise: 10, guests: 10, pets: 5, workplace: 10,
+}
+
+const ROUTINE_NAME: Record<string, string> = { early: 'early riser', night: 'night owl', shifts: 'shift work', flexible: 'flexible' }
+const ROUTINE_SAME: Record<string, string> = { early: 'Both early risers', night: 'Both night owls', shifts: 'Both on shift work', flexible: 'Both flexible' }
+const GUEST_ORDER = ['rarely', 'sometimes', 'often']
+const DAY = 86_400_000
 
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`
 
@@ -86,6 +101,76 @@ export function computeMatch(me: MatchPrefs | null | undefined, them: MatchPrefs
     })
   }
 
+  if (me.move_in_date && them.move_in_date) {
+    const days = Math.abs(new Date(me.move_in_date).getTime() - new Date(them.move_in_date).getTime()) / DAY
+    if (Number.isFinite(days)) {
+      factors.push({
+        label: 'Move-in',
+        weight: WEIGHTS.moveIn,
+        fit: days <= 30 ? 1 : days <= 60 ? 0.5 : 0,
+        reason: 'Moving in around the same time',
+        detail: `You: ${me.move_in_date} · Them: ${them.move_in_date}`,
+      })
+    }
+  }
+
+  if (me.daily_routine && them.daily_routine) {
+    const a = me.daily_routine
+    const b = them.daily_routine
+    const fit = a === b ? 1 : a === 'flexible' || b === 'flexible' ? 0.7 : a === 'shifts' || b === 'shifts' ? 0.4 : 0
+    factors.push({
+      label: 'Routine',
+      weight: WEIGHTS.routine,
+      fit,
+      reason: a === b ? ROUTINE_SAME[a] ?? 'Same routine' : 'Routines fit',
+      detail: `You: ${ROUTINE_NAME[a] ?? a} · Them: ${ROUTINE_NAME[b] ?? b}`,
+    })
+  }
+
+  if (me.noise_tolerance && them.noise_tolerance) {
+    const diff = Math.abs(me.noise_tolerance - them.noise_tolerance)
+    factors.push({
+      label: 'Noise',
+      weight: WEIGHTS.noise,
+      fit: [1, 0.7, 0.3][diff] ?? 0,
+      reason: 'Same idea of quiet',
+      detail: `You: ${me.noise_tolerance}/5 · Them: ${them.noise_tolerance}/5`,
+    })
+  }
+
+  const ga = GUEST_ORDER.indexOf(me.guest_policy ?? '')
+  const gb = GUEST_ORDER.indexOf(them.guest_policy ?? '')
+  if (ga >= 0 && gb >= 0) {
+    factors.push({
+      label: 'Guests',
+      weight: WEIGHTS.guests,
+      fit: [1, 0.5, 0][Math.abs(ga - gb)],
+      reason: 'Same view on guests',
+      detail: `You: ${GUEST_ORDER[ga]} · Them: ${GUEST_ORDER[gb]}`,
+    })
+  }
+
+  if (me.pets_allowed != null && them.pets_allowed != null) {
+    factors.push({
+      label: 'Pets',
+      weight: WEIGHTS.pets,
+      fit: me.pets_allowed === them.pets_allowed ? 1 : 0.2,
+      reason: me.pets_allowed ? 'Both fine with pets' : 'Both prefer no pets',
+      detail: `You: ${me.pets_allowed ? 'fine with pets' : 'no pets'} · Them: ${them.pets_allowed ? 'fine with pets' : 'no pets'}`,
+    })
+  }
+
+  // Only a shared place counts (as a bonus): different offices say nothing about living together.
+  if (me.workplace && them.workplace && me.workplace.trim().toLowerCase() === them.workplace.trim().toLowerCase()) {
+    factors.push({
+      label: 'Work or study',
+      weight: WEIGHTS.workplace,
+      fit: 1,
+      reason: `Both at ${them.workplace.trim()}`,
+      detail: `You both work or study at ${them.workplace.trim()}`,
+    })
+  }
+
   if (me.city && them.city) {
     factors.push({
       label: 'City',
@@ -96,8 +181,8 @@ export function computeMatch(me: MatchPrefs | null | undefined, them: MatchPrefs
     })
   }
 
-  // Need at least two lifestyle factors besides city for a meaningful score.
-  if (factors.filter((f) => f.label !== 'City').length < 2) {
+  // Need at least two lifestyle factors besides city (and the shared-workplace bonus) for a meaningful score.
+  if (factors.filter((f) => f.label !== 'City' && f.label !== 'Work or study').length < 2) {
     return { score: null, reasons: [], factors }
   }
 

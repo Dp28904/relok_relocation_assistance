@@ -117,7 +117,8 @@ Details: [SECURITY.md](SECURITY.md).
 | Matches | `searchRoommates` + `lib/matching/score.ts` (rule-based; `null` means "No score") |
 | Post / edit | `createProperty`, `addPropertyImages`, `updateProperty`, `deletePropertyImage`, `reorderPropertyImages`; photos are resized in the browser and uploaded straight to Storage |
 | Chats | Browser Supabase client + realtime on `messages` (`features/chats/hooks/useChat.ts`) |
-| Profile | `getProfileOverview` (profile, listings, saved rooms, blocked people and email setting in one request), `saveProfileBundle` |
+| Profile | `getProfileOverview` (profile, listings, saved rooms, blocked people, email setting and verified number in one request), `saveProfileBundle`; completion bar from `lib/profile-completion.ts` |
+| Mobile verification | `/verify-phone`, `actions/phone.actions.ts` (`sendPhoneCode`, `verifyPhoneCode`), `lib/phone.ts`. Required before the app opens: the app shell redirects and `defineAction` refuses (actions needed before it pass `phone: 'optional'`) |
 | Onboarding | `saveProfileBundle` |
 | Account | `exportMyData`, `deleteMyAccount`, notification settings (`actions/account.actions.ts`) |
 | Admin and moderation | `getAdminDashboard` (admins), `listReports`, `updateReportStatus`, `listUsers`, `listListings`, suspend / hide / bulk hide, `setModerator`, `exportCsv`, appeals and feedback (`actions/moderation.actions.ts`, `actions/staff.actions.ts`) |
@@ -148,6 +149,7 @@ Migrations run in order. Highlights:
 | 024 | Listing freshness (30-day confirmation, rented), moderators, two-step verification enforced in the database, appeals, feedback, report-outcome tracking, and fixes for report closing, suspended chat and deleted-listing residencies |
 | 025 | Paid listings: first listing free for 30 days then ₹49 per 30 days for owners, paid by UPI and approved by an admin; rules enforced by triggers; `listing_payments`; bank-statement matching; revenue on the admin dashboard |
 | 026 | Gandhinagar first: sign-ups with no city start there |
+| 027 | Profile details (where you work or study, daily routine) and verified mobile numbers copied from Supabase Auth to `users.phone`, which members cannot type in themselves |
 
 Listings are soft-deleted (`status = 'deleted'`). After any migration, regenerate types: `DATABASE_URL=… npm run db:types`.
 

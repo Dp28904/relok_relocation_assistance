@@ -1002,6 +1002,7 @@ export type Database = {
           budget_min: number | null;
           cleanliness_level: number | null;
           created_at: string;
+          daily_routine: string | null;
           food_preference: Database["public"]["Enums"]["food_preference"] | null;
           gender_preference: Database["public"]["Enums"]["gender_preference"] | null;
           guest_policy: string | null;
@@ -1012,6 +1013,7 @@ export type Database = {
           profile_id: string;
           smoking_preference: Database["public"]["Enums"]["smoking_preference"] | null;
           updated_at: string;
+          workplace: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -1021,6 +1023,7 @@ export type Database = {
           budget_min?: number | null;
           cleanliness_level?: number | null;
           created_at?: string;
+          daily_routine?: string | null;
           food_preference?: Database["public"]["Enums"]["food_preference"] | null;
           gender_preference?: Database["public"]["Enums"]["gender_preference"] | null;
           guest_policy?: string | null;
@@ -1031,6 +1034,7 @@ export type Database = {
           profile_id: string;
           smoking_preference?: Database["public"]["Enums"]["smoking_preference"] | null;
           updated_at?: string;
+          workplace?: string | null;
         };
         Update: {
           age_range_max?: number | null;
@@ -1039,6 +1043,7 @@ export type Database = {
           budget_min?: number | null;
           cleanliness_level?: number | null;
           created_at?: string;
+          daily_routine?: string | null;
           food_preference?: Database["public"]["Enums"]["food_preference"] | null;
           gender_preference?: Database["public"]["Enums"]["gender_preference"] | null;
           guest_policy?: string | null;
@@ -1049,6 +1054,7 @@ export type Database = {
           profile_id?: string;
           smoking_preference?: Database["public"]["Enums"]["smoking_preference"] | null;
           updated_at?: string;
+          workplace?: string | null;
         };
         Relationships: [
           {
@@ -1068,6 +1074,8 @@ export type Database = {
           is_active: boolean;
           is_moderator: boolean;
           last_login: string | null;
+          phone: string | null;
+          phone_verified_at: string | null;
           role: Database["public"]["Enums"]["user_role"];
           updated_at: string;
         };
@@ -1079,6 +1087,8 @@ export type Database = {
           is_active?: boolean;
           is_moderator?: boolean;
           last_login?: string | null;
+          phone?: string | null;
+          phone_verified_at?: string | null;
           role?: Database["public"]["Enums"]["user_role"];
           updated_at?: string;
         };
@@ -1089,6 +1099,8 @@ export type Database = {
           is_active?: boolean;
           is_moderator?: boolean;
           last_login?: string | null;
+          phone?: string | null;
+          phone_verified_at?: string | null;
           role?: Database["public"]["Enums"]["user_role"];
           updated_at?: string;
         };

@@ -17,6 +17,7 @@ const HOUR = 60 * 60
 export const exportMyData = defineAction(
   {
     name: 'exportMyData',
+    phone: 'optional',
     input: NoInput,
     rateLimit: (_i, { user }) => [{ key: `export:${user!.id}`, max: 5, windowSeconds: HOUR }],
   },
@@ -85,6 +86,7 @@ async function removeFolder(admin: ReturnType<typeof createAdminClient>, bucket:
 export const deleteMyAccount = defineAction(
   {
     name: 'deleteMyAccount',
+    phone: 'optional',
     input: z.object({ confirm: z.literal('DELETE', { message: 'Type DELETE to confirm' }) }),
     rateLimit: (_i, { user }) => [{ key: `delete-account:${user!.id}`, max: 3, windowSeconds: HOUR }],
   },
@@ -113,6 +115,7 @@ export const deleteMyAccount = defineAction(
 export const setNotificationSettings = defineAction(
   {
     name: 'setNotificationSettings',
+    phone: 'optional',
     input: z
       .object({ emailMessages: z.boolean().optional(), emailUpdates: z.boolean().optional() })
       .refine((v) => v.emailMessages !== undefined || v.emailUpdates !== undefined, 'Nothing to change'),
@@ -137,7 +140,7 @@ export const setNotificationSettings = defineAction(
  * (users.role cannot be edited directly; this function is the one safe way to switch.)
  */
 export const setAccountType = defineAction(
-  { name: 'setAccountType', input: z.object({ type: z.enum(['tenant', 'owner']) }) },
+  { name: 'setAccountType', phone: 'optional', input: z.object({ type: z.enum(['tenant', 'owner']) }) },
   async ({ type }, { db, user }) => {
     const { error } = await db.rpc('set_account_type', { p_type: type })
     if (error) throw error

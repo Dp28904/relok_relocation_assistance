@@ -15,7 +15,7 @@ vi.mock('@/lib/security/client-ip', () => ({ getClientIp: async () => '1.2.3.4' 
 import { defineAction } from '@/lib/server/action';
 import { RateLimitError, ConflictError } from '@/lib/errors';
 
-const member = { id: 'u1', role: 'tenant', active: true, amr: [] };
+const member = { id: 'u1', role: 'tenant', active: true, amr: [], phone: '919876543210' };
 const input = z.object({ n: z.number().int().min(1) });
 
 beforeEach(() => {
@@ -49,6 +49,16 @@ describe('defineAction', () => {
     getAuthUser.mockResolvedValue({ ...member, active: false });
     const res = await defineAction({ name: 't', input }, async () => 'x')({ n: 1 });
     expect(res).toMatchObject({ success: false, code: 'FORBIDDEN' });
+  });
+
+  it('a member without a verified mobile number is refused, unless the action allows it', async () => {
+    getAuthUser.mockResolvedValue({ ...member, phone: undefined });
+    const handler = vi.fn(async () => 'x');
+    const res = await defineAction({ name: 't', input }, handler)({ n: 1 });
+    expect(res).toMatchObject({ success: false, code: 'FORBIDDEN', error: 'Verify your mobile number to continue.' });
+    expect(handler).not.toHaveBeenCalled();
+    const allowed = await defineAction({ name: 't', input, phone: 'optional' }, handler)({ n: 1 });
+    expect(allowed).toEqual({ success: true, data: 'x' });
   });
 
   it('admin actions need the admin role', async () => {

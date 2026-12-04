@@ -39,7 +39,7 @@ export const getProfileOverview = defineAction(
       db.from('notification_settings').select('email_messages, email_updates').eq('user_id', user.id).maybeSingle(),
       new ModerationRepository(db).listBlocked(user.id),
       db.rpc('my_residences'),
-      db.from('users').select('role').eq('id', user.id).maybeSingle(),
+      db.from('users').select('role, phone, phone_verified_at').eq('id', user.id).maybeSingle(),
     ])
     const { user_preferences, house_rules, ...profile } = details
     return {
@@ -60,6 +60,8 @@ export const getProfileOverview = defineAction(
       emailUpdates: notifications.data?.email_updates ?? true,
       blocked,
       accountType: (account.data?.role === 'owner' ? 'owner' : 'tenant') as 'tenant' | 'owner',
+      phone: account.data?.phone ?? null,
+      phoneVerified: !!account.data?.phone_verified_at,
       residences: (residences.data ?? []) as unknown as MyResidence[],
     }
   }
@@ -91,7 +93,7 @@ const ProfileBundleSchema = z.object({
  * Was 3 separate actions and ~8 sequential round trips.
  */
 export const saveProfileBundle = defineAction(
-  { name: 'saveProfileBundle', input: ProfileBundleSchema },
+  { name: 'saveProfileBundle', phone: 'optional', input: ProfileBundleSchema },
   async (data, { db, user }) => {
     const repo = new ProfilesRepository(db)
     const patch = data.markOnboarded

@@ -9,7 +9,8 @@ import { Id } from '@/lib/validators/common';
 import { one } from '@/lib/mappers';
 import type { PreferenceSummary } from '@/lib/types/rows';
 import { computeMatch } from '@/lib/matching/score';
-import { rupees, monthYear, FOOD, SMOKING, TIDINESS } from '@/lib/format';
+import { rupees, monthYear, shortDate, FOOD, SMOKING, TIDINESS } from '@/lib/format';
+import { GUESTS_LABEL, NOISE, PETS_LABEL, ROUTINE_LABEL } from '@/lib/living';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Avatar } from '@/components/ui/Avatar';
 import { ButtonLink } from '@/components/ui/Button';
@@ -67,6 +68,12 @@ export default async function RoommatePage({ params }: { params: Promise<{ id: s
     ['Food', (prefs.food_preference && FOOD[prefs.food_preference]) || 'Not shared'],
     ['Smoking', (prefs.smoking_preference && SMOKING[prefs.smoking_preference]) || 'Not shared'],
     ['Tidiness', prefs.cleanliness_level ? `${TIDINESS[prefs.cleanliness_level]} (${prefs.cleanliness_level}/5)` : 'Not shared'],
+    ['Wants to move in', prefs.move_in_date ? shortDate(prefs.move_in_date) : 'Not shared'],
+    ['Works or studies at', prefs.workplace || 'Not shared'],
+    ['Daily routine', (prefs.daily_routine && ROUTINE_LABEL[prefs.daily_routine]) || 'Not shared'],
+    ['Noise', prefs.noise_tolerance ? NOISE[prefs.noise_tolerance] : 'Not shared'],
+    ['Guests', (prefs.guest_policy && GUESTS_LABEL[prefs.guest_policy]) || 'Not shared'],
+    ['Pets', PETS_LABEL(prefs.pets_allowed) ?? 'Not shared'],
   ];
 
   return (

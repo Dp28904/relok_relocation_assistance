@@ -87,7 +87,7 @@ await suite('Security: a signed-in tenant', async (t) => {
     t.ok((favs ?? []).every((f) => f.user_id === me), 'only their own favourites');
     const { data: bl } = await c.from('blocks').select('blocker_id');
     t.ok((bl ?? []).every((b) => b.blocker_id === me), 'only blocks they made');
-    t.eq(await count(head(c, 'reports')), 0, 'reports (filed by others) are invisible');
+    t.eq(await count(head(c, 'reports').neq('reporter_id', me)), 0, 'reports filed by others are invisible (your own are visible to you)');
   });
 
   await t.test('staff-only data is closed: audit log, payments, appeals, feedback', async () => {

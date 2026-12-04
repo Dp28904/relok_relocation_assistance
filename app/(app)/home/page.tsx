@@ -7,6 +7,9 @@ import { areaMentioned } from '@/lib/geo';
 import { DEFAULT_CITY } from '@/lib/cities';
 import { getMarketplaceData } from '@/actions/marketplace.actions';
 import { exploreStart } from '@/features/marketplace/lib/query';
+import { createClient } from '@/lib/supabase/server';
+import { viewerCompletion } from '@/lib/server/completion';
+import { CompletionBanner } from '@/features/profile/CompletionBanner';
 
 export const metadata = {
   title: 'Explore · Relok',
@@ -27,10 +30,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   // rooms in it instead of loading them in a second request after it opens.
   const sp = await searchParams;
   const start = exploreStart((k) => (Array.isArray(sp[k]) ? sp[k]![0] : (sp[k] as string | undefined)), home);
-  const result = await getMarketplaceData({ city: start.city, area: start.area || undefined, roomType: start.roomType || undefined });
+  const [result, completion] = await Promise.all([
+    getMarketplaceData({ city: start.city, area: start.area || undefined, roomType: start.roomType || undefined }),
+    viewer ? createClient().then((db) => viewerCompletion(db, viewer)) : null,
+  ]);
 
   return (
     <PageContainer>
+      {completion && <CompletionBanner completion={completion} />}
       <Suspense>
         <MarketplaceView home={home} initial={{ ...start, result }} />
       </Suspense>

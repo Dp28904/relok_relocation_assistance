@@ -2,7 +2,7 @@
 // data for everyone else, resident consent, listing lifecycle, editing photos, owner posting.
 import {
   suite, as, base, db, text, where, wait, waitText, waitGone, click, clickDialog, clickIn, fill, fillLabel,
-  postListing, hasControl, resetFixtures, userId, fixtureImage, countRequests, cleanupE2E, signOut,
+  postListing, hasControl, resetFixtures, verifyPhone, userId, fixtureImage, countRequests, cleanupE2E, signOut,
 } from '../lib.mjs';
 
 const OWNER = 'owner@relok.test';
@@ -24,6 +24,9 @@ await suite('Owner', async (t) => {
     await waitText(f, 'About you');
     t.ok((await text(f)).includes('Step 2 of 2'), 'owners get two steps');
     await click(f, 'Finish and add my place');
+    await f.waitForFunction(() => location.pathname.startsWith('/verify-phone'), { timeout: 20000 });
+    t.ok(true, 'then verifies a mobile number before the app opens');
+    await verifyPhone(f, '7000000301');
     await f.waitForFunction(() => location.pathname.startsWith('/post'), { timeout: 20000 });
     t.ok(where(f).includes('as=owner'), 'lands on the post page as an owner', where(f));
     await f.waitForSelector('button[aria-pressed=true]', { timeout: 10000 }).catch(() => {});

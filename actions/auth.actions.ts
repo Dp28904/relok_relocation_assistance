@@ -248,6 +248,7 @@ function isRecentRecovery(amr: { method: string; timestamp: number }[]) {
 export const updatePassword = defineAction(
   {
     name: 'updatePassword',
+    phone: 'optional',
     input: UpdatePasswordSchema,
     rateLimit: (_input, { user }) => [{ key: `pwchange:user:${user!.id}`, max: 5, windowSeconds: HOUR }],
   },

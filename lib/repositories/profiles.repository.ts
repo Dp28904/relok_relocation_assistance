@@ -14,7 +14,7 @@ const OWN_PROFILE_COLUMNS =
 /** Columns a roommate card needs. */
 const ROOMMATE_SELECT = `
   id, user_id, full_name, bio, avatar_url, date_of_birth, gender, occupation, city, locality, created_at,
-  user_preferences(budget_min, budget_max, food_preference, smoking_preference, cleanliness_level)
+  user_preferences(budget_min, budget_max, food_preference, smoking_preference, cleanliness_level, move_in_date, daily_routine, noise_tolerance, guest_policy, pets_allowed, workplace)
 `
 
 export class ProfilesRepository extends BaseRepository {
@@ -71,7 +71,7 @@ export class ProfilesRepository extends BaseRepository {
     const row = unwrap<{ city: string; user_preferences: PreferenceSummary | PreferenceSummary[] | null } | null>(
       await this.db
         .from('profiles')
-        .select('city, user_preferences(budget_min, budget_max, food_preference, smoking_preference, cleanliness_level)')
+        .select('city, user_preferences(budget_min, budget_max, food_preference, smoking_preference, cleanliness_level, move_in_date, daily_routine, noise_tolerance, guest_policy, pets_allowed, workplace)')
         .eq('user_id', userId)
         .maybeSingle()
     )

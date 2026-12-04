@@ -185,9 +185,10 @@ await suite('Edge cases', async (t) => {
   }, [p]);
 
   await t.test('chat: newlines, emoji and a message of exactly 2000 characters are delivered intact', async () => {
-    const other = (await db.from('properties').select('id').eq('status', 'active').neq('owner_id', me).limit(1).single()).data.id;
+    const other = (await db.from('properties').select('id').eq('status', 'active').eq('moderation_hidden', false).neq('owner_id', me).not('title', 'like', 'E2E%').limit(1).single()).data.id;
     await p.goto(`${base}/rooms/${other}`, { waitUntil: 'domcontentloaded' });
     await waitText(p, 'Key details');
+    await hydrated(p);
     await p.evaluate(() => [...document.querySelectorAll('button')].find((b) => /^Message \w/.test(b.innerText.trim())).click());
     await p.waitForSelector('textarea', { timeout: 15000 });
     const body = `E2E ${P} line one 🙂\nline two <b>x</b>`;
@@ -234,7 +235,7 @@ await suite('Edge cases', async (t) => {
   await t.test('delete my account: everything about the member is erased and they cannot sign in again', async () => {
     const email = `e2e-erase-${P}@relok.test`;
     const password = 'Erase@Demo2026';
-    const { data: created, error } = await db.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: 'E2E Erase Me' } });
+    const { data: created, error } = await db.auth.admin.createUser({ email, password, email_confirm: true, phone: `9170000${String(P).padStart(5, '0')}`, phone_confirm: true, user_metadata: { full_name: 'E2E Erase Me' } });
     t.ok(!error, 'temporary account created', error?.message);
     const uid = created.user.id;
     await db.from('profiles').update({ onboarded_at: new Date().toISOString(), city: 'Gandhinagar', locality: 'Sector 21' }).eq('user_id', uid);

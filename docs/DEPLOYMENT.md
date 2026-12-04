@@ -55,6 +55,7 @@ Set these in Vercel → Project → Settings → Environment Variables (Producti
 | `TRUSTED_PROXY_HOPS` | yes | `1` on Vercel |
 | `WEBHOOK_SECRET` | for email | `openssl rand -hex 24` |
 | `CRON_SECRET` | **yes** | `openssl rand -hex 24`. Vercel sends it as `Authorization: Bearer …` to the daily job that pauses listings nobody confirmed for 30 days and sends the reminders (`vercel.json` already schedules it). Without it the job answers 401 and stale listings pile up. |
+| `PHONE_TEST_MODE` | no | Development and tests only: `on` accepts the code 123456 without sending an SMS. Ignored on Vercel production |
 | `REQUIRE_STAFF_MFA` | no | **Currently off unless set to `on`** (turned off before launch at the owner's request). Set `on` before real users arrive, together with the database setting `require_staff_mfa` = `on` |
 | `RESEND_API_KEY`, `EMAIL_FROM` | for email | Verify your sending domain in Resend first |
 | `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ENVIRONMENT` | recommended | Free tier is enough to start |
@@ -95,6 +96,26 @@ on conflict (key) do update set value = excluded.value;
 Test: send a message between two real accounts, then check Resend → Logs. Until `RESEND_API_KEY` is set the app logs "not sent" and works normally.
 
 ---
+
+## 4a. Mobile number verification (required for every member)
+
+After signing up, every member verifies an Indian mobile number before the app opens (`/verify-phone`). The code is
+sent and checked by **Supabase Auth**; the number is stored on the account only once the code matches, and copied to
+`public.users.phone` by migration 027. Other members never see it.
+
+1. **Supabase → Authentication → Providers → Phone**: turn it on and pick an SMS provider (Twilio, Twilio Verify,
+   Vonage, MessageBird or Textlocal) with its keys. Leave "Enable phone signup" as it is: Relok signs people up by
+   email and uses the phone only as a second, verified detail.
+2. **India: DLT registration.** Telecom rules require the sender ID and the SMS text to be registered on a DLT portal
+   (Jio, Airtel, Vodafone Idea…) before SMS reach Indian numbers. Your SMS provider guides you; it takes a few days.
+   The message must match the registered template, e.g. `Your Relok code is {{ .Code }}`.
+3. **Before SMS works, for testing**: in the same Phone settings, add *test phone numbers* with fixed codes (for example
+   `919000099999` → `123456`). No SMS is sent for them.
+4. **Development only**: `PHONE_TEST_MODE=on` makes the app accept the code `123456` for any number without sending an
+   SMS (the e2e suite uses it). It is ignored on the Vercel production deployment and must never be set for real users.
+
+Existing accounts without a verified number are asked for one on their next visit. To change a number: Profile →
+Mobile number → Change number (the old number stays until the new one is verified).
 
 ## 4b. Paid listings (owner fee), no payment gateway
 

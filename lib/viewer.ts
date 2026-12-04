@@ -23,6 +23,8 @@ export interface Viewer {
   isStaff: boolean
   isModerator: boolean
   isActive: boolean
+  /** True once the member verified a mobile number (it is in their session token). The app opens only then. */
+  phoneVerified: boolean
 }
 
 const viewerTag = (id: string) => `viewer:${id}`
@@ -83,5 +85,6 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     isStaff: role === 'admin' || data?.is_moderator === true,
     isModerator: data?.is_moderator === true,
     isActive: data?.is_active !== false,
+    phoneVerified: typeof claims.phone === 'string' && claims.phone.length > 0,
   }
 })

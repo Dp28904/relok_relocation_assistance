@@ -133,6 +133,7 @@ await suite('Admin', async (t) => {
     t.ok(/couldn.t find that page|couldn’t find/i.test(await text(s)), 'members can no longer open it');
     await s.close();
     await tab(a, 'Hidden');
+    await a.waitForFunction((x) => [...document.querySelectorAll('tbody tr')].some((r) => r.innerText.includes(x)), { timeout: 15000 }, title).catch(() => {});
     t.ok((await tableRows(a)).some((r) => r.includes(title)), 'shows under Hidden');
     await rowButton(a, title, 'Show');
     await reasonDialog(a, '', 'Show listing');
@@ -154,6 +155,7 @@ await suite('Admin', async (t) => {
     await tab(a, 'Reports');
     t.ok(/Needs review[\s\S]*New[\s\S]*In review[\s\S]*Resolved[\s\S]*Dismissed[\s\S]*All/.test(await text(a)), 'status tabs');
     await tab(a, 'New');
+    await waitText(a, 'E2E report A').catch(() => {});
     t.ok((await text(a)).includes('E2E report A'), 'new report is in the queue');
     t.ok(/2 pending reports against the same listing/.test(await text(a)), 'repeat reports against one listing are flagged');
     t.ok(await clickIn(a, 'E2E report A', 'Start review'), 'start review');
@@ -242,7 +244,8 @@ await suite('Admin', async (t) => {
 
   await t.test('the audit log lists every action taken, with the reason', async () => {
     await tab(a, 'Overview');
-    await wait(1200);
+    await waitText(a, 'Recent admin activity');
+    await waitText(a, 'showed the listing').catch(() => {});
     const x = await text(a);
     t.ok(x.includes('E2E: repeated spam messages'), 'suspension with its reason');
     t.ok(/hid the listing/.test(x) && /showed the listing/.test(x), 'hide and show');

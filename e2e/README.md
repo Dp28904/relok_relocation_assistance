@@ -14,6 +14,7 @@ performance budgets.
 | `06-security` | Anonymous and signed-in attacks on the public API: private tables, admin and internal functions, role escalation, editing others' data, photos, messages, payments; login throttling |
 | `07-edge-cases` | Odd URLs, Gujarati/emoji/HTML input, rent limits, title length, double-click publish, drafts, non-image upload, two tabs editing, chat limits, more than 30 rooms ("Show more" and search beyond page one), expired session, account deletion, mobile layout, deleted listings |
 | `08-staff-mfa` | Two-step verification for staff (only with `MFA=1`, see below) |
+| `10-phone-and-profile` | Mandatory mobile verification (gate on every page, invalid and taken numbers, wrong and right codes, privacy of the number, changing it), the profile completion bar, the new optional answers on the profile and person pages, cards that never invent habits, the new match factors |
 | `09-performance` | Pages arrive with their data (no second request), HTML time budget, no background rendering of listing pages, one request per filter change, debounced search, one request for the admin overview |
 
 ## Running it
@@ -27,7 +28,7 @@ DATABASE_URL='postgresql://…' ./scripts/seed-demo.sh
 
 # 2. Build and start the app with staff MFA off and a known cron secret
 npm run build
-REQUIRE_STAFF_MFA=off CRON_SECRET=test-cron-secret-123 npm start
+REQUIRE_STAFF_MFA=off CRON_SECRET=test-cron-secret-123 PHONE_TEST_MODE=on npm start
 
 # 3. In another terminal
 DATABASE_URL='postgresql://…' npm run e2e            # every suite

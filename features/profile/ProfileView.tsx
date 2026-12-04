@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Camera, CheckCircle2, Circle, Heart, Home, KeyRound } from 'lucide-react';
+import { Camera, CheckCircle2, Circle, Heart, Home, KeyRound, Smartphone } from 'lucide-react';
 import { getProfileOverview, saveProfileBundle } from '@/actions/profile.actions';
 import { updatePassword } from '@/actions/auth.actions';
 import { useAction, useServerData } from '@/hooks/useServerData';
@@ -20,6 +20,9 @@ import { CitySelect } from '@/components/common/CitySelect';
 import { TIDINESS } from '@/lib/format';
 import { DEFAULT_CITY, asCity } from '@/lib/cities';
 import { LocalityOptions } from '@/components/ui/LocalityOptions';
+import { GUESTS, NOISE, ROUTINES, workplaceSuggestions } from '@/lib/living';
+import { profileCompletion } from '@/lib/profile-completion';
+import { formatPhone } from '@/lib/phone';
 
 interface FormState {
   full_name: string;
@@ -34,14 +37,49 @@ interface FormState {
   food_preference: '' | 'Veg' | 'Non-Veg' | 'Both';
   smoking_preference: '' | 'Not Allowed' | 'Occasional' | 'Allowed';
   cleanliness_level: number | null;
+  move_in_date: string;
+  workplace: string;
+  daily_routine: '' | 'early' | 'night' | 'shifts' | 'flexible';
+  noise_tolerance: number | null;
+  guest_policy: '' | 'rarely' | 'sometimes' | 'often';
+  pets: '' | 'yes' | 'no';
 }
 
 const EMPTY: FormState = {
   full_name: '', occupation: '', city: DEFAULT_CITY, locality: '', bio: '', gender: '', date_of_birth: '',
   budget_min: '', budget_max: '', food_preference: '', smoking_preference: '', cleanliness_level: null,
+  move_in_date: '', workplace: '', daily_routine: '', noise_tolerance: null, guest_policy: '', pets: '',
 };
 
 const selectClass = `${inputClasses} cursor-pointer`;
+
+type Overview = NonNullable<Extract<Awaited<ReturnType<typeof getProfileOverview>>, { success: true }>['data']>;
+
+function toForm(d: Overview): FormState {
+  const p = d.profile;
+  const pr = d.preferences;
+  return {
+    full_name: p.full_name ?? '',
+    occupation: p.occupation ?? '',
+    city: asCity(p.city),
+    locality: p.locality ?? '',
+    bio: p.bio ?? '',
+    gender: p.gender ?? '',
+    date_of_birth: p.date_of_birth ?? '',
+    budget_min: pr?.budget_min?.toString() ?? '',
+    budget_max: pr?.budget_max?.toString() ?? '',
+    food_preference: pr?.food_preference ?? '',
+    smoking_preference: pr?.smoking_preference ?? '',
+    cleanliness_level: pr?.cleanliness_level ?? null,
+    move_in_date: pr?.move_in_date ?? '',
+    workplace: pr?.workplace ?? '',
+    daily_routine: (['early', 'night', 'shifts', 'flexible'].includes(pr?.daily_routine ?? '') ? pr?.daily_routine : '') as FormState['daily_routine'],
+    noise_tolerance: pr?.noise_tolerance ?? null,
+    guest_policy: (['rarely', 'sometimes', 'often'].includes(pr?.guest_policy ?? '') ? pr?.guest_policy : '') as FormState['guest_policy'],
+    pets: pr?.pets_allowed == null ? '' : pr.pets_allowed ? 'yes' : 'no',
+  };
+}
+
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -62,38 +100,26 @@ export function ProfileView({ initial }: { initial?: Awaited<ReturnType<typeof g
   const filled = useRef(false);
   const save = useAction(saveProfileBundle);
 
-  const [form, setForm] = useState<FormState>(EMPTY);
-  const [userId, setUserId] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  // Start from the data the page already fetched on the server, so the first paint shows the real form (and
+  // the real completion), not an empty one that fills in a moment later.
+  const [form, setForm] = useState<FormState>(() => (overview.data ? toForm(overview.data) : EMPTY));
+  const [userId, setUserId] = useState(overview.data?.profile.user_id ?? '');
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(overview.data?.profile.avatar_url ?? null);
   const [savedMsg, setSavedMsg] = useState('');
   const [photoError, setPhotoError] = useState('');
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  if (overview.data && !filled.current) filled.current = true;
 
-  // Fill the form once, when the profile first arrives. Later reloads (after pausing or deleting a
-  // listing) must not overwrite what the person is typing.
+  // Fill the form once, when the profile first arrives (when it was not already there on the first render).
+  // Later reloads (after pausing or deleting a listing) must not overwrite what the person is typing.
   useEffect(() => {
     const d = overview.data;
     if (!d || filled.current) return;
     filled.current = true;
-    const p = d.profile;
-    const pr = d.preferences;
-    setUserId(p.user_id);
-    setAvatarUrl(p.avatar_url);
-    setForm({
-      full_name: p.full_name ?? '',
-      occupation: p.occupation ?? '',
-      city: asCity(p.city),
-      locality: p.locality ?? '',
-      bio: p.bio ?? '',
-      gender: p.gender ?? '',
-      date_of_birth: p.date_of_birth ?? '',
-      budget_min: pr?.budget_min?.toString() ?? '',
-      budget_max: pr?.budget_max?.toString() ?? '',
-      food_preference: pr?.food_preference ?? '',
-      smoking_preference: pr?.smoking_preference ?? '',
-      cleanliness_level: pr?.cleanliness_level ?? null,
-    });
+    setUserId(d.profile.user_id);
+    setAvatarUrl(d.profile.avatar_url);
+    setForm(toForm(d));
   }, [overview.data]);
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -101,16 +127,29 @@ export function ProfileView({ initial }: { initial?: Awaited<ReturnType<typeof g
     setSavedMsg('');
   };
 
-  const checklist = [
-    { done: !!form.full_name && !!form.occupation && !!form.bio, label: 'Name, job and a short bio' },
-    { done: !!form.budget_min && !!form.budget_max, label: 'Budget range' },
-    {
-      done: !!form.food_preference && !!form.smoking_preference && !!form.cleanliness_level,
-      label: 'Food, smoking and tidiness (needed for match scores)',
-    },
-    { done: !!avatarUrl, label: 'A profile photo' },
-  ];
-  const doneCount = checklist.filter((c) => c.done).length;
+  // The bar counts what is filled in on screen, so it moves as the person types (saved or not).
+  const completion = profileCompletion({
+    kind: overview.data?.accountType ?? 'tenant',
+    phoneVerified: !!overview.data?.phoneVerified,
+    avatarUrl,
+    fullName: form.full_name,
+    occupation: form.occupation,
+    bio: form.bio,
+    gender: form.gender,
+    dateOfBirth: form.date_of_birth,
+    locality: form.locality,
+    budgetMin: form.budget_min,
+    budgetMax: form.budget_max,
+    food: form.food_preference,
+    smoking: form.smoking_preference,
+    tidiness: form.cleanliness_level,
+    moveIn: form.move_in_date,
+    workplace: form.workplace,
+    routine: form.daily_routine,
+    noise: form.noise_tolerance,
+    guests: form.guest_policy,
+    pets: form.pets === '' ? null : form.pets === 'yes',
+  });
 
   const onSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,6 +172,12 @@ export function ProfileView({ initial }: { initial?: Awaited<ReturnType<typeof g
         food_preference: form.food_preference || undefined,
         smoking_preference: form.smoking_preference || undefined,
         cleanliness_level: form.cleanliness_level ?? undefined,
+        move_in_date: form.move_in_date || undefined,
+        workplace: form.workplace.trim() || undefined,
+        daily_routine: form.daily_routine || undefined,
+        noise_tolerance: form.noise_tolerance ?? undefined,
+        guest_policy: form.guest_policy || undefined,
+        pets_allowed: form.pets === '' ? undefined : form.pets === 'yes',
       },
     });
     if (res.success) setSavedMsg('Saved. Match scores now use your updated preferences.');
@@ -289,6 +334,83 @@ export function ProfileView({ initial }: { initial?: Awaited<ReturnType<typeof g
             </fieldset>
           </section>
 
+          {/* More about how you live: all optional, each answer improves matches */}
+          <section className="rounded-xl border border-line bg-white p-5">
+            <h2 className="text-base font-semibold text-ink">More about how you live</h2>
+            <p className="mt-0.5 text-sm text-muted">Optional. Each answer makes your matches more accurate and helps people decide faster.</p>
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input label="When do you want to move in?" type="date" value={form.move_in_date} onChange={(e) => set('move_in_date', e.target.value)} />
+              <Field label="Where do you work or study?" hint="People nearby, or at the same place, are shown higher.">
+                <input
+                  className={inputClasses}
+                  list="workplace-suggestions"
+                  maxLength={100}
+                  value={form.workplace}
+                  onChange={(e) => set('workplace', e.target.value)}
+                  placeholder="GIFT City, Infocity, IIT Gandhinagar…"
+                />
+                <datalist id="workplace-suggestions">
+                  {workplaceSuggestions(form.city).map((w) => (
+                    <option key={w} value={w} />
+                  ))}
+                </datalist>
+              </Field>
+              <Field label="Guests at home">
+                <select className={selectClass} value={form.guest_policy} onChange={(e) => set('guest_policy', e.target.value as FormState['guest_policy'])}>
+                  <option value="">Not set</option>
+                  {GUESTS.map((g) => (
+                    <option key={g.value} value={g.value}>{g.label}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Pets">
+                <select className={selectClass} value={form.pets} onChange={(e) => set('pets', e.target.value as FormState['pets'])}>
+                  <option value="">Not set</option>
+                  <option value="yes">Fine living with pets</option>
+                  <option value="no">Prefer no pets</option>
+                </select>
+              </Field>
+            </div>
+            <fieldset className="mt-4">
+              <legend className="text-sm font-medium text-ink">Your daily routine</legend>
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {ROUTINES.map((r) => (
+                  <button
+                    key={r.value}
+                    type="button"
+                    aria-pressed={form.daily_routine === r.value}
+                    onClick={() => set('daily_routine', form.daily_routine === r.value ? '' : r.value)}
+                    className={`rounded-lg border px-2 py-2 text-left text-xs cursor-pointer ${
+                      form.daily_routine === r.value ? 'border-brand bg-brand-soft text-brand-ink' : 'border-line text-body hover:bg-canvas'
+                    }`}
+                  >
+                    <span className="block text-sm font-semibold">{r.label}</span>
+                    {r.hint}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset className="mt-4">
+              <legend className="text-sm font-medium text-ink">How much noise is fine for you?</legend>
+              <div className="mt-2 grid grid-cols-5 gap-2">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={form.noise_tolerance === n}
+                    onClick={() => set('noise_tolerance', form.noise_tolerance === n ? null : n)}
+                    className={`rounded-lg border px-2 py-2 text-xs cursor-pointer ${
+                      form.noise_tolerance === n ? 'border-brand bg-brand-soft font-medium text-brand-ink' : 'border-line text-body hover:bg-canvas'
+                    }`}
+                  >
+                    <span className="block text-sm font-semibold">{n}</span>
+                    {NOISE[n]}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          </section>
+
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
             {save.error && <FormAlert>{save.error}</FormAlert>}
             {savedMsg && <FormAlert tone="success">{savedMsg}</FormAlert>}
@@ -299,25 +421,49 @@ export function ProfileView({ initial }: { initial?: Awaited<ReturnType<typeof g
         </form>
 
         <aside className="space-y-6">
-          <section className="rounded-xl border border-line bg-white p-5">
+          <section aria-label="Profile completion" className="rounded-xl border border-line bg-white p-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-ink">Profile checklist</h2>
-              <span className="text-sm text-muted">
-                {doneCount}/{checklist.length}
-              </span>
+              <h2 className="text-sm font-semibold text-ink">Your profile is {completion.percent}% complete</h2>
             </div>
-            <ul className="mt-3 space-y-2.5">
-              {checklist.map((c) => (
-                <li key={c.label} className="flex gap-2 text-sm">
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completion.percent} aria-label="Profile completion">
+              <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${completion.percent}%` }} />
+            </div>
+            <p className="mt-2 text-xs text-muted">Only the mobile number is required. Every other answer is optional and helps people find you.</p>
+            <ul className="mt-3 space-y-2">
+              {completion.steps.map((c) => (
+                <li key={c.key} className="flex gap-2 text-sm">
                   {c.done ? (
                     <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
                   ) : (
                     <Circle className="mt-0.5 size-4 shrink-0 text-faint" aria-hidden />
                   )}
-                  <span className={c.done ? 'text-muted' : 'text-ink'}>{c.label}</span>
+                  <span className={c.done ? 'text-muted' : 'text-ink'}>
+                    {c.label}
+                    {c.required && !c.done && <span className="text-danger"> (required)</span>}
+                  </span>
                 </li>
               ))}
             </ul>
+          </section>
+
+          <section aria-label="Mobile number" className="rounded-xl border border-line bg-white p-5">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <Smartphone className="size-4 text-muted" aria-hidden /> Mobile number
+            </h2>
+            {overview.data?.phoneVerified ? (
+              <p className="mt-2 flex items-center gap-2 text-sm text-body">
+                {formatPhone(overview.data.phone)}
+                <span className="inline-flex items-center gap-1 rounded-md bg-brand-soft px-1.5 py-0.5 text-xs font-medium text-brand-ink">
+                  <CheckCircle2 className="size-3" aria-hidden /> Verified
+                </span>
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-danger">Not verified yet.</p>
+            )}
+            <p className="mt-1 text-xs text-muted">Never shown to other members.</p>
+            <Link href="/verify-phone?change=1" className="mt-3 inline-block text-sm font-medium text-brand hover:underline">
+              {overview.data?.phoneVerified ? 'Change number' : 'Verify now'}
+            </Link>
           </section>
 
           <PasswordCard />

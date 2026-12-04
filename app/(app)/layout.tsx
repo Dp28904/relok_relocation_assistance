@@ -16,6 +16,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const viewer = await getViewer();
   if (!viewer) redirect('/login');
   if (!viewer.isActive) redirect('/auth/signout?reason=suspended');
+  // A verified mobile number is required before anything else (actions check it again on the server).
+  if (!viewer.phoneVerified) redirect('/verify-phone');
 
   return (
     <AppShell

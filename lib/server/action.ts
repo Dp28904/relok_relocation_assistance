@@ -25,6 +25,8 @@ import type { ActionResult } from '@/types'
 
 export type Db = Awaited<ReturnType<typeof createClient>>
 
+export const PHONE_REQUIRED_MESSAGE = 'Verify your mobile number to continue.'
+
 /** 'staff' = admins and moderators; 'admin' = admins only. Both need two-step verification where it is required. */
 type Access = 'public' | 'user' | 'staff' | 'admin'
 
@@ -54,6 +56,11 @@ export function defineAction<S extends z.ZodTypeAny, R, A extends Access = 'user
      * exceeded. For read-only handlers only: it protects against scraping without adding a round trip.
      */
     rateLimitMode?: 'before' | 'alongside'
+    /**
+     * Signed-in members must have verified their mobile number before they can use the app. Actions needed
+     * before that (onboarding, the verification itself, account export and deletion) pass 'optional'.
+     */
+    phone?: 'required' | 'optional'
   },
   handler: (input: z.output<S>, ctx: ActionContext<A>) => Promise<R>
 ): (...args: ActionArgs<S>) => Promise<ActionResult<R>> {
@@ -79,6 +86,9 @@ export function defineAction<S extends z.ZodTypeAny, R, A extends Access = 'user
         }
         if ((access === 'admin' || access === 'staff') && staffNeedsMfa(user)) {
           throw new ForbiddenError('Two-step verification is required. Open the Admin page to verify.')
+        }
+        if (!user.phone && options.phone !== 'optional') {
+          throw new ForbiddenError(PHONE_REQUIRED_MESSAGE)
         }
       }
 
