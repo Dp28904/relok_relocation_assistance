@@ -93,6 +93,8 @@ export interface RoomListing {
   memberSince?: string;
   /** Whether the viewer has bookmarked this listing. */
   isSaved?: boolean;
+  /** Boosted by the owner and currently featured (migration 035): shown first, with a badge. */
+  featured?: boolean;
   /** "2 BHK flat", "Girls PG", "Triple sharing"… from listing details. */
   kindName?: string;
   /** Up to three highlights, e.g. "Attached bathroom", "Meals included". */

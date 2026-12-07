@@ -57,7 +57,7 @@ SELECT (:'o1'::jsonb ->> 'id') AS oid \gset
 SELECT pg_temp.check('the price comes from the server (Rs 49), with GST worked out', (SELECT amount_paise = 4900 AND gst_paise = 747 FROM orders WHERE id = :'oid'));
 SELECT pg_temp.check('a second click reuses the same unpaid order', (public.create_order('listing_30d', :'g2') ->> 'id') = :'oid');
 SELECT pg_temp.check('the order pays the listing''s open payment', (SELECT listing_payment_id IS NOT NULL FROM orders WHERE id = :'oid'));
-SELECT pg_temp.expect_error('a product not on sale yet is refused', format('SELECT public.create_order(%L, %L)', 'featured_7d', :'g1'), 'not on sale');
+SELECT pg_temp.expect_error('a product not on sale yet is refused', format('SELECT public.create_order(%L, %L)', 'spotlight_30d', :'g1'), 'not on sale');
 SELECT pg_temp.expect_error('an unknown product is refused', $q$SELECT public.create_order('free_money')$q$, 'not on sale');
 SELECT pg_temp.expect_error('a listing that is already paid for is refused', format('SELECT public.create_order(%L, %L)', 'listing_30d', :'g1'), 'already paid');
 SELECT pg_temp.expect_error('members cannot write orders directly', format('UPDATE orders SET status = %L WHERE id = %L', 'paid', :'oid'), 'permission denied');

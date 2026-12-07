@@ -769,6 +769,7 @@ export type Database = {
           description: string;
           details: NonNullable<Json>;
           filled_at: string | null;
+          featured_until: string | null;
           food_preference: Database["public"]["Enums"]["food_preference"];
           furnished: Database["public"]["Enums"]["furnished_status"];
           gender_preference: Database["public"]["Enums"]["gender_preference"];
@@ -850,6 +851,7 @@ export type Database = {
           description?: string;
           details?: NonNullable<Json>;
           filled_at?: string | null;
+          featured_until?: string | null;
           food_preference?: Database["public"]["Enums"]["food_preference"];
           furnished?: Database["public"]["Enums"]["furnished_status"];
           gender_preference?: Database["public"]["Enums"]["gender_preference"];
@@ -1394,6 +1396,7 @@ export type Database = {
       feature_on: { Args: { p_name: string }; Returns: boolean };
       chat_contact_filtered: { Args: { p_conversation: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      clear_expired_featured: { Args: Record<PropertyKey, never>; Returns: number };
       admin_list_orders: { Args: { p_view?: string; p_search?: string; p_limit?: number; p_offset?: number }; Returns: Json[] };
       admin_mark_order_refunded: { Args: { p_order: string; p_note: string }; Returns: Json };
       my_orders: { Args: { p_limit?: number }; Returns: Json[] };

@@ -9,7 +9,7 @@ type Tables = Database['public']['Tables']
 /** Columns a listing card needs, with photos, amenities and owner in the same query. */
 export const CARD_SELECT = `
   id, owner_id, title, description, monthly_rent, property_type, locality, city, created_at,
-  gender_preference, details,
+  gender_preference, details, featured_until,
   property_images(url, display_order),
   property_amenities(amenities(name)),
   owner:profiles!properties_owner_profile_fkey(full_name, avatar_url, created_at)
@@ -24,7 +24,7 @@ export const PROPERTY_COLUMNS = `
   locality, city, approx_lat, approx_lng, bedrooms, bathrooms, balcony, parking, furnished, size_sqft,
   available_from, gender_preference, smoking_allowed, pets_allowed, food_preference, status,
   created_at, updated_at, deleted_at, details, moderation_hidden, moderation_note,
-  last_confirmed_at, renew_reminded_at, auto_paused_at, filled_at, posted_kind, needs_payment`
+  last_confirmed_at, renew_reminded_at, auto_paused_at, filled_at, posted_kind, needs_payment, featured_until`
 
 /** Everything for a listing detail page, in one query. */
 const DETAIL_SELECT = `
@@ -57,6 +57,9 @@ export class PropertiesRepository extends BaseRepository {
       .from('properties')
       .select(CARD_SELECT)
       .eq('status', 'active')
+      // Featured listings first (migration 035), then newest. A date that has just passed sorts high until
+      // the daily job clears it; the app re-sorts on "currently featured", so it never shows a badge.
+      .order('featured_until', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false })
       .range(offset, offset + limit) // inclusive end → limit + 1 rows
       // Listings can have dozens of photos; a card only needs the cover.

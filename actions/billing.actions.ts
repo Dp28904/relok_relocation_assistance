@@ -222,3 +222,17 @@ export const markOrderRefunded = defineAction(
     return data as unknown as { id: string; status: 'refunded' }
   }
 )
+
+/** Admin: feature a listing for free (launch offers, support). Migration 033 grant, audited; the database checks again. */
+export const featureListingFree = defineAction(
+  {
+    name: 'featureListingFree',
+    access: 'admin',
+    input: z.object({ listingId: Id, ownerId: Id, days: z.number().int().min(1).max(30).default(7), note: z.string().trim().max(300) }),
+  },
+  async ({ listingId, ownerId, days, note }, { db }) => {
+    const { data, error } = await db.rpc('grant_entitlement_admin', { p_user: ownerId, p_kind: 'featured', p_subject: listingId, p_days: days, p_note: note })
+    if (error) throw error
+    return { id: data }
+  }
+)

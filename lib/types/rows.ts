@@ -24,6 +24,9 @@ export type ListingCardRow = Pick<
   | 'id' | 'owner_id' | 'title' | 'description' | 'monthly_rent' | 'property_type'
   | 'locality' | 'city' | 'created_at' | 'gender_preference'
 > & {
+  /** End of the featured period (migration 035), or null. */
+  featured_until?: string | null
+} & {
   details: ListingDetails | null
   status?: Property['status']
   /** Owner views only (findByOwner): where the listing is in its 30-day freshness cycle. */

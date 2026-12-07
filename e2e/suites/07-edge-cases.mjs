@@ -159,7 +159,7 @@ await suite('Edge cases', async (t) => {
     await db.from('properties').update({ needs_payment: false, status: 'active' }).like('title', `E2E bulk room % ${P}`);
     const { count: live } = await db.from('properties').select('id', { count: 'exact', head: true }).eq('status', 'active').eq('city', 'Gandhinagar').eq('moderation_hidden', false);
     t.ok(live > 30, 'Gandhinagar now has more than 30 live rooms', String(live));
-    const { data: old } = await db.from('properties').select('title').eq('status', 'active').eq('city', 'Gandhinagar').not('title', 'like', 'E2E%').order('created_at', { ascending: true }).limit(1).single();
+    const { data: old } = await db.from('properties').select('title').eq('status', 'active').eq('city', 'Gandhinagar').not('title', 'like', 'E2E%').is('featured_until', null).order('created_at', { ascending: true }).limit(1).single(); // featured rooms show first (step 2.2)
     await p.goto(`${base}/home?city=Gandhinagar`, { waitUntil: 'domcontentloaded' });
     await p.waitForFunction(() => document.querySelectorAll('article').length > 0, { timeout: 15000 });
     await hydrated(p);

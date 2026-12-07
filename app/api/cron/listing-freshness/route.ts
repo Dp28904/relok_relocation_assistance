@@ -56,8 +56,11 @@ export async function GET(request: Request) {
   const purge = await createAdminClient().rpc('purge_old_relocation_requests');
   // Online orders nobody paid within a day are closed (migration 032).
   const expired = await createAdminClient().rpc('expire_stale_orders');
+  // Featured periods that ended (migration 035): stop sorting them first.
+  const unfeatured = await createAdminClient().rpc('clear_expired_featured');
+  if (unfeatured.error) console.error('[cron:listing-freshness] featured clean-up failed:', unfeatured.error.message);
   if (expired.error) console.error('[cron:listing-freshness] order expiry failed:', expired.error.message);
   if (purge.error) console.error('[cron:listing-freshness] lead purge failed:', purge.error.message);
 
-  return NextResponse.json({ paused: result.expired.length, reminded: result.reminded.length, emailed: sent, leadsPurged: purge.data ?? 0, ordersExpired: expired.data ?? 0 });
+  return NextResponse.json({ paused: result.expired.length, reminded: result.reminded.length, emailed: sent, leadsPurged: purge.data ?? 0, ordersExpired: expired.data ?? 0, featuredCleared: unfeatured.data ?? 0 });
 }

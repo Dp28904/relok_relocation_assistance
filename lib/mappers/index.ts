@@ -96,6 +96,7 @@ export function toRoomListing(
     title: property.title,
     rent: property.monthly_rent,
     location: property.locality || property.city,
+    featured: !!property.featured_until && new Date(property.featured_until).getTime() > Date.now(),
     city: property.city,
     sharingType:
       property.property_type === 'PG' || property.property_type === 'Hostel' || property.property_type === 'Co-Living'

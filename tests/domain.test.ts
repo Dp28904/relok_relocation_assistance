@@ -96,3 +96,20 @@ describe('formatting', () => {
     expect(parseAmount('1,25,000')).toBe(125000);
   });
 });
+
+describe('featured listings (step 2.2)', () => {
+  const base = {
+    id: 'f1', owner_id: 'o1', title: 'Flat', description: 'd', monthly_rent: 9000, property_type: 'Apartment' as const,
+    locality: 'Sector 21', city: 'Gandhinagar', created_at: '2026-12-01T00:00:00Z', gender_preference: 'Any' as const,
+    details: null, property_images: [], property_amenities: [], owner: null,
+  };
+  it('a future end date means featured', () => {
+    expect(toRoomListing({ ...base, featured_until: new Date(Date.now() + 86_400_000).toISOString() }).featured).toBe(true);
+  });
+  it('a past end date (not yet cleared by the daily job) does not', () => {
+    expect(toRoomListing({ ...base, featured_until: new Date(Date.now() - 60_000).toISOString() }).featured).toBe(false);
+  });
+  it('no date does not', () => {
+    expect(toRoomListing({ ...base, featured_until: null }).featured).toBe(false);
+  });
+});

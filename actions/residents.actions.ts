@@ -1,6 +1,7 @@
 'use server'
 
 import { z } from 'zod'
+import { razorpayConfigured } from '@/lib/payments/razorpay'
 import { defineAction } from '@/lib/server/action'
 import { unwrap } from '@/lib/repositories/base'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -31,7 +32,25 @@ export const getMyPlaces = defineAction(
     rateLimit: (_i, { user }) => [{ key: `read:places:${user!.id}`, max: 60, windowSeconds: 60 }],
     rateLimitMode: 'alongside',
   },
-  async (_input, { db }) => unwrap(await db.rpc('owner_overview')) as unknown as OwnerOverview
+  async (_input, { db, user }) => {
+    // One round trip of latency: the dashboard, plus featured dates and whether boosting is on sale (migration 035).
+    const [overview, featured, boost] = await Promise.all([
+      db.rpc('owner_overview'),
+      db.from('properties').select('id, featured_until').eq('owner_id', user.id).not('featured_until', 'is', null),
+      db.rpc('feature_on', { p_name: 'billing_gateway' }),
+    ])
+    const data = unwrap(overview) as unknown as OwnerOverview
+    const now = Date.now()
+    return {
+      ...data,
+      /** Listing id → end of its featured period, for listings featured right now. */
+      featuredUntil: Object.fromEntries(
+        (featured.data ?? []).filter((r) => r.featured_until && new Date(r.featured_until).getTime() > now).map((r) => [r.id, r.featured_until as string])
+      ),
+      /** "Boost" can be bought online: the switch is on and the Razorpay keys are set. */
+      canBoost: boost.data === true && razorpayConfigured(),
+    }
+  }
 )
 
 const ResidentInput = z

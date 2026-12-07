@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Home } from 'lucide-react';
 import { listListings, setListingHidden } from '@/actions/moderation.actions';
+import { featureListingFree } from '@/actions/billing.actions';
 import { bulkSetListingsHidden } from '@/actions/staff.actions';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -33,6 +34,7 @@ export function ListingsPanel({ stats, preset, run, isAdmin }: { stats?: AdminDa
   const [tab, setTab] = useState<Tab>(initial);
   const [search, setSearch] = useState('');
   const [dialog, setDialog] = useState<AdminListing | null>(null);
+  const [feature, setFeature] = useState<AdminListing | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulk, setBulk] = useState<'hide' | 'show' | null>(null);
   const q = useDebounced(search.trim());
@@ -141,6 +143,9 @@ export function ListingsPanel({ stats, preset, run, isAdmin }: { stats?: AdminDa
                           View
                         </Link>
                       )}
+                      {isAdmin && l.status === 'active' && !l.hidden && (
+                        <Button size="sm" fullWidth={false} variant="secondary" onClick={() => setFeature(l)}>Feature free</Button>
+                      )}
                       {l.status !== 'deleted' && (
                         <Button size="sm" fullWidth={false} variant={l.hidden ? 'secondary' : 'danger'} onClick={() => setDialog(l)}>
                           {l.hidden ? 'Show' : 'Hide'}
@@ -169,6 +174,20 @@ export function ListingsPanel({ stats, preset, run, isAdmin }: { stats?: AdminDa
           onConfirm={(note) =>
             run(() => bulkSetListingsHidden({ ids: [...picked], hidden: bulk === 'hide', note: note || undefined }), () => { setPicked(new Set()); list.reload(); })
           }
+        />
+      )}
+
+      {feature && (
+        <ReasonDialog
+          key={`feature-${feature.id}`}
+          open
+          title="Feature this listing for 7 days, free?"
+          description={feature.title}
+          bullets={['It shows first in Explore with a Featured badge.', 'If it is already featured, the 7 days are added after the current end.', 'Written to the admin log.']}
+          confirmLabel="Feature for 7 days"
+          noteLabel="Why? (for example: launch offer, support)"
+          onClose={() => setFeature(null)}
+          onConfirm={(note) => run(() => featureListingFree({ listingId: feature.id, ownerId: feature.ownerId, days: 7, note: note || 'Free feature' }), list.reload)}
         />
       )}
 

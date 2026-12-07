@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Heart, MapPin } from 'lucide-react';
+import { Heart, MapPin, Sparkles } from 'lucide-react';
 import type { RoomListing } from '@/types';
 import { setListingSaved } from '@/actions/property.actions';
 import { Avatar } from '@/components/ui/Avatar';
@@ -32,7 +32,12 @@ export function ListingCard({ room }: { room: RoomListing }) {
   return (
     <article className="group relative overflow-hidden rounded-xl border border-line bg-white transition-shadow hover:shadow-md">
       <Link href={`/rooms/${room.id}`} prefetch={false} className="block" aria-label={`${room.title}, ${rupees(room.rent)} per month`}>
-        <div className="aspect-[4/3] overflow-hidden bg-canvas">
+        <div className="relative aspect-[4/3] overflow-hidden bg-canvas">
+          {room.featured && (
+            <span className="absolute left-3 top-3 z-10 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-semibold text-ink shadow-sm">
+              <Sparkles className="size-3.5 text-[#F9A12E]" aria-hidden /> Featured
+            </span>
+          )}
           <img
             src={room.images[0]}
             alt=""

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Building2, CalendarCheck, CalendarClock, Eye, Heart, KeyRound, MessageSquare, Pencil, Phone, Plus, UserPlus, Wallet } from 'lucide-react';
+import { Building2, Sparkles, CalendarCheck, CalendarClock, Eye, Heart, KeyRound, MessageSquare, Pencil, Phone, Plus, UserPlus, Wallet } from 'lucide-react';
 import { getMyPlaces, setResidentStatus } from '@/actions/residents.actions';
 import { setListingLifecycle, updateProperty } from '@/actions/property.actions';
 import { freshnessOf } from '@/lib/listing-freshness';
@@ -19,6 +19,7 @@ import { SERVICES } from '@/lib/listing-options';
 import { rupees, shortDate } from '@/lib/format';
 import type { OwnedPlace, PlaceResident } from '@/lib/types/owner';
 import { ResidentDialog } from './ResidentDialog';
+import { BoostPanel } from './BoostPanel';
 
 const TYPE: Record<string, string> = { PG: 'PG', Hostel: 'Hostel', Apartment: 'Flat', 'Independent Room': 'Private room', 'Co-Living': 'Shared room' };
 
@@ -51,6 +52,8 @@ export function PlacesView({ initial }: { initial?: Awaited<ReturnType<typeof ge
   const [busyId, setBusyId] = useState('');
   /** The place whose payment panel is open. */
   const [payFor, setPayFor] = useState<string | null>(null);
+  /** The place whose Boost panel is open. */
+  const [boostFor, setBoostFor] = useState<string | null>(null);
 
   const data = overview.data;
   const s = data?.summary;
@@ -169,6 +172,9 @@ export function PlacesView({ initial }: { initial?: Awaited<ReturnType<typeof ge
                         {p.hidden ? <Badge tone="danger">Hidden by Relok</Badge> : fresh.state === 'live' ? <Badge tone="brand">Live</Badge> : fresh.state === 'unpaid' ? <Badge tone="warn">Awaiting payment</Badge> : fresh.state === 'rented' ? <Badge>Rented</Badge> : fresh.state === 'expired' ? <Badge tone="warn">Paused: not confirmed</Badge> : <Badge tone="warn">Paused</Badge>}
                         {fee && fresh.state === 'live' && <Badge>{p.has_paid ? 'Paid until' : 'Free until'} {shortDate(p.paid_until)}</Badge>}
                         {fresh.state === 'live' && fresh.expiringSoon && <Badge tone="warn">{fee ? 'Ends' : 'Pauses'} in {fresh.daysLeft} {fresh.daysLeft === 1 ? 'day' : 'days'}</Badge>}
+                        {data?.featuredUntil?.[p.id] && (
+                          <Badge tone="warn"><Sparkles className="size-3" aria-hidden /> Featured until {shortDate(data.featuredUntil[p.id])}</Badge>
+                        )}
                         <Badge>{TYPE[p.type] ?? p.type}</Badge>
                         <span className="text-sm font-semibold text-ink">{rupees(p.rent)}<span className="font-normal text-muted"> /month</span></span>
                       </div>
@@ -210,6 +216,11 @@ export function PlacesView({ initial }: { initial?: Awaited<ReturnType<typeof ge
                           {fresh.state === 'live' ? 'Still available' : fresh.state === 'rented' ? 'Available again' : 'Renew listing'}
                         </Button>
                       )}
+                      {fresh.state === 'live' && data?.canBoost && (
+                        <Button size="sm" fullWidth onClick={() => setBoostFor(boostFor === p.id ? null : p.id)} icon={<Sparkles className="size-3.5" aria-hidden />}>
+                          {data.featuredUntil?.[p.id] ? 'Extend boost' : 'Boost'}
+                        </Button>
+                      )}
                       {fresh.state === 'live' && (
                         <Button variant="secondary" size="sm" fullWidth isLoading={busyId === p.id} onClick={() => lifecycle(p, 'rented')} icon={<KeyRound className="size-3.5" aria-hidden />}>
                           Mark as rented
@@ -222,6 +233,12 @@ export function PlacesView({ initial }: { initial?: Awaited<ReturnType<typeof ge
                       )}
                     </div>
                   </div>
+
+                  {boostFor === p.id && fresh.state === 'live' && (
+                    <div className="border-t border-line bg-canvas/50 px-4 py-4">
+                      <BoostPanel propertyId={p.id} featuredUntil={data?.featuredUntil?.[p.id]} onDone={overview.reload} />
+                    </div>
+                  )}
 
                   {showPay && billing && (
                     <div className="border-t border-line bg-canvas/50 px-4 py-4">

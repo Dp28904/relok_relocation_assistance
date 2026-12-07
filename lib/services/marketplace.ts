@@ -18,6 +18,9 @@ const poolFor = (limit: number) => Math.max(CITY_POOL, limit * 3)
 
 type Ranked = { areaTier?: 'here' | 'near' | 'elsewhere'; areaKm?: number }
 
+/** Currently featured first, keeping the order otherwise (Array.prototype.sort is stable). */
+const featuredFirst = <T extends { featured?: boolean }>(a: T, b: T) => Number(!!b.featured) - Number(!!a.featured)
+
 /**
  * Listing cards with photos, amenities, owner and the viewer's saved state.
  *
@@ -41,7 +44,7 @@ export async function findListingCards(
     const [rows, savedIds] = await Promise.all([repo.findActive(listingFilters, limit, offset), new FavoritesRepository(db).listPropertyIds(viewerId)])
     const saved = new Set(savedIds)
     const { items, hasMore } = toPage(rows, limit)
-    return { items: items.map((row) => ({ ...toRoomListing(row), isSaved: saved.has(row.id) })), hasMore }
+    return { items: items.map((row) => ({ ...toRoomListing(row), isSaved: saved.has(row.id) })).sort(featuredFirst), hasMore }
   }
 
   const [inArea, cityWide, savedIds] = await Promise.all([
@@ -56,7 +59,8 @@ export async function findListingCards(
   const ranked = rankByArea(
     merged.map((row) => ({ row, card: { ...toRoomListing(row), isSaved: saved.has(row.id) } })),
     { city: listingFilters.city!, name: area },
-    ({ row }) => row.locality ?? ''
+    ({ row }) => row.locality ?? '',
+    (a, b) => featuredFirst(a.card, b.card) // featured first inside each area group
   )
   return {
     items: ranked.slice(0, limit).map(({ card, areaTier, areaKm }) => ({ ...card, areaTier, areaKm })),
