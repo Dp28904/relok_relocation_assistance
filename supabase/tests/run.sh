@@ -34,7 +34,7 @@ for f in supabase/migrations/*.sql; do
 done
 
 status=0
-for t in behaviour_test security_test launch_test payments_test profile_test roles_flags_test location_test chat_filter_test relocation_test orders_test order_admin_test featured_test stays_test visits_test agreements_test after_signing_test organizations_test cases_test vendors_test org_billing_test verification_test; do
+for t in behaviour_test security_test launch_test payments_test profile_test roles_flags_test location_test chat_filter_test relocation_test orders_test order_admin_test featured_test stays_test visits_test agreements_test after_signing_test organizations_test cases_test vendors_test org_billing_test verification_test brokers_test; do
   echo "== $t"
   out=$("${PSQL[@]}" -d relok_test -f "supabase/tests/$t.sql" 2>&1 | sed -n 's/.*NOTICE:  //p; /ERROR/p')
   echo "$out"

@@ -68,10 +68,11 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
   if (!data) notFound();
   const { room, saved, viewerId, residents, address } = data;
   const db = await createClient();
-  const [visitsOpen, viewer, ownerVerified, ownerIdVerified] = await Promise.all([
+  const [visitsOpen, viewer, ownerVerified, ownerIdVerified, broker] = await Promise.all([
     featureOn('visits'), getViewer(),
     db.rpc('listing_owner_verified', { p_property: room.id }).then((r) => r.data === true),
     db.rpc('is_verified', { p_user: room.owner_id, p_kind: 'identity' }).then((r) => r.data === true),
+    db.rpc('listing_broker', { p_property: room.id }).then((r) => r.data as { brokerage_months: number; verified: boolean; owner_consent: boolean } | null),
   ]);
 
   const owner = one(room.owner);
@@ -150,6 +151,12 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
               <Badge tone="brand">{kindName(room.details, room.gender_preference) || ROOM_TYPE[room.property_type] || room.property_type}</Badge>
               <Badge>Available {shortDate(room.available_from)}</Badge>
             </div>
+            {broker && (
+              <p className="mt-3 text-sm text-body">
+                Listed by a {broker.verified ? 'verified ' : ''}broker{broker.owner_consent ? ' with the owner\u2019s consent' : ''} ·{' '}
+                {Number(broker.brokerage_months) === 0 ? 'no brokerage' : `brokerage ${broker.brokerage_months} month${Number(broker.brokerage_months) === 1 ? '' : 's'} of rent`}
+              </p>
+            )}
             {(ownerVerified || ownerIdVerified) && (
               <p className="mt-3 flex flex-wrap gap-1.5">
                 {ownerVerified && <Badge tone="brand"><ShieldCheck className="size-3" aria-hidden /> Owner verified</Badge>}

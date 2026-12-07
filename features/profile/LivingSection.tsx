@@ -84,6 +84,9 @@ export function LivingSection({
         ))}
       </div>
       )}
+      {!isBroker && (
+        <Link href="/partner" className="block text-xs text-muted hover:text-ink hover:underline">Are you a property broker? List places for owners on Relok</Link>
+      )}
       {(type === 'owner' || isBroker) && (
         <Link href="/places" className="inline-block text-sm font-medium text-brand hover:underline">Open My places</Link>
       )}

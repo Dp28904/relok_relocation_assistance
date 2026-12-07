@@ -47,6 +47,7 @@ export async function updateSession(request: NextRequest) {
   const isPublicRoute =
     PUBLIC_PATHS.has(path) ||
     path.startsWith('/auth/') ||
+    path.startsWith('/consent/') || // an owner approving a broker listing may have no account (migration 046)
     path.startsWith('/api/health') ||
     path.startsWith('/api/webhooks/') || // authenticated by a shared secret, not a session
     path.startsWith('/api/cron/') // the same, for scheduled jobs

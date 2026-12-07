@@ -766,6 +766,60 @@ export type Database = {
           },
         ];
       };
+      listing_representations: {
+        Row: {
+          broker_id: string;
+          brokerage_months: number;
+          confirmed_at: string | null;
+          created_at: string;
+          decided_at: string | null;
+          otp_attempts: number;
+          otp_expires_at: string | null;
+          otp_hash: string | null;
+          otp_sent_count: number;
+          owner_name: string;
+          owner_phone: string;
+          property_id: string;
+          status: string;
+          token_hash: string;
+          updated_at: string;
+        };
+        Insert: {
+          broker_id: string;
+          brokerage_months: number;
+          confirmed_at?: string | null;
+          created_at?: string;
+          decided_at?: string | null;
+          otp_attempts?: number;
+          otp_expires_at?: string | null;
+          otp_hash?: string | null;
+          otp_sent_count?: number;
+          owner_name: string;
+          owner_phone: string;
+          property_id: string;
+          status?: string;
+          token_hash: string;
+          updated_at?: string;
+        };
+        Update: {
+          broker_id?: string;
+          brokerage_months?: number;
+          confirmed_at?: string | null;
+          created_at?: string;
+          decided_at?: string | null;
+          otp_attempts?: number;
+          otp_expires_at?: string | null;
+          otp_hash?: string | null;
+          otp_sent_count?: number;
+          owner_name?: string;
+          owner_phone?: string;
+          property_id?: string;
+          status?: string;
+          token_hash?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       messages: {
         Row: {
           content: string;
@@ -2228,6 +2282,10 @@ export type Database = {
       feature_on: { Args: { p_name: string }; Returns: boolean };
       chat_contact_filtered: { Args: { p_conversation: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      consent_decide: { Args: { p_token: string; p_code: string; p_decision: string }; Returns: string };
+      consent_preview: { Args: { p_token: string }; Returns: Json };
+      listing_broker: { Args: { p_property: string }; Returns: Json };
+      request_owner_consent: { Args: { p_property: string; p_owner_name: string; p_owner_phone: string; p_brokerage_months: number }; Returns: Json };
       attach_verification_document: { Args: { p_verification: string; p_path: string }; Returns: undefined };
       is_verified: { Args: { p_user: string; p_kind: string }; Returns: boolean };
       listing_owner_verified: { Args: { p_property: string }; Returns: boolean };
