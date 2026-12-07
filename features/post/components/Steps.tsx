@@ -451,7 +451,7 @@ export function LocationStep({ form, update }: StepProps) {
         onChange={(e) => update({ landmark: e.target.value })}
         placeholder="Nearby landmark (optional), e.g. Vastrapur Lake, Shivranjani metro"
       />
-      <p className="text-xs text-muted">The card shows the area and city. The full address is shown on the listing page.</p>
+      <p className="text-xs text-muted">Members see only the area and city. The full address stays private: only you and Relok staff can see it.</p>
     </div>
   );
 }

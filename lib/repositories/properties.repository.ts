@@ -8,16 +8,27 @@ type Tables = Database['public']['Tables']
 
 /** Columns a listing card needs, with photos, amenities and owner in the same query. */
 export const CARD_SELECT = `
-  id, owner_id, title, description, monthly_rent, property_type, address, locality, city, created_at,
+  id, owner_id, title, description, monthly_rent, property_type, locality, city, created_at,
   gender_preference, details,
   property_images(url, display_order),
   property_amenities(amenities(name)),
   owner:profiles!properties_owner_profile_fkey(full_name, avatar_url, created_at)
 `
 
+/**
+ * Every column a member may read (migration 029). The exact address, latitude and longitude are not
+ * readable through the API: they come from listing_location(), which only answers the owner and staff.
+ */
+export const PROPERTY_COLUMNS = `
+  id, owner_id, title, description, monthly_rent, security_deposit, maintenance_fee, property_type,
+  locality, city, approx_lat, approx_lng, bedrooms, bathrooms, balcony, parking, furnished, size_sqft,
+  available_from, gender_preference, smoking_allowed, pets_allowed, food_preference, status,
+  created_at, updated_at, deleted_at, details, moderation_hidden, moderation_note,
+  last_confirmed_at, renew_reminded_at, auto_paused_at, filled_at, posted_kind, needs_payment`
+
 /** Everything for a listing detail page, in one query. */
 const DETAIL_SELECT = `
-  *,
+  ${PROPERTY_COLUMNS},
   property_images(id, url, display_order, is_primary, category),
   property_amenities(amenities(name)),
   owner:profiles!properties_owner_profile_fkey(full_name, avatar_url, created_at),
@@ -33,7 +44,7 @@ export interface ListingFilters {
   propertyType?: Database['public']['Enums']['property_type']
   /** Any of these kinds (a "shared room" is PG, Hostel or Co-Living). */
   propertyTypes?: Database['public']['Enums']['property_type'][]
-  /** Words in the title, area, address or description. */
+  /** Words in the title, area or description (the exact address is private, so it is not searched). */
   search?: string
 }
 
@@ -59,7 +70,7 @@ export class PropertiesRepository extends BaseRepository {
     if (filters.propertyType) query = query.eq('property_type', filters.propertyType)
     if (filters.propertyTypes?.length) query = query.in('property_type', filters.propertyTypes)
     const words = searchTerm(filters.search)
-    if (words) query = query.or(['title', 'locality', 'address', 'description'].map((c) => `${c}.ilike.%${words}%`).join(','))
+    if (words) query = query.or(['title', 'locality', 'description'].map((c) => `${c}.ilike.%${words}%`).join(','))
 
     return unwrap<ListingCardRow[] | null>(await query) ?? []
   }
@@ -83,6 +94,16 @@ export class PropertiesRepository extends BaseRepository {
       .limit(1, { referencedTable: 'property_images' })
     query = status ? query.eq('status', status) : query.neq('status', 'deleted')
     return unwrap<ListingCardRow[] | null>(await query) ?? []
+  }
+
+  /**
+   * The exact address and position, or null when the viewer may not see them (migration 029:
+   * the owner and staff only for now; a confirmed visit opens it in Phase 3).
+   */
+  async location(id: string): Promise<{ address: string; latitude: number | null; longitude: number | null } | null> {
+    const { data, error } = await this.db.rpc('listing_location', { p_property_id: id })
+    if (error) throw error
+    return data?.[0] ?? null
   }
 
   /** Listing + amenities in one transaction (SQL function create_property). */

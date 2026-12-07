@@ -3,6 +3,9 @@ import Link from 'next/link';
 import {
   ArrowRight,
   BedDouble,
+  Briefcase,
+  Building2,
+  FileSignature,
   Flag,
   MapPin,
   MessageSquare,
@@ -16,6 +19,10 @@ import { Logo } from '@/components/layout/Logo';
 import { BRAND, BrandMark } from '@/components/brand/Wordmark';
 import { Blobs, Scene } from '@/components/brand/Scene';
 import { localitiesOf } from '@/lib/cities';
+import { publicFeatureOn } from '@/lib/features';
+
+// Static page, refreshed every minute so the relocation section follows its switch.
+export const revalidate = 60;
 
 const FEATURES = [
   { icon: BedDouble, color: BRAND.teal, tint: '#E3F5F6', title: 'Rooms with the facts upfront', text: 'Rent, deposit, move-in date, house rules and amenities on every listing.' },
@@ -32,12 +39,19 @@ const STEPS = [
   { title: 'Browse and message', text: 'Open any room or person for details, then say hello.', color: BRAND.coral },
 ];
 
+const RELOCATE_POINTS = [
+  { icon: MapPin, text: 'Homes near GIFT City, Infocity, the sectors, Sanand and Dholera' },
+  { icon: FileSignature, text: 'Rent agreement and police registration handled' },
+  { icon: Building2, text: 'For one person or a whole team, with one point of contact' },
+];
+
 const btn = 'inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition focus-visible:outline-2';
 const primary = `${btn} bg-[#0B1F44] text-white shadow-lg shadow-[#0B1F44]/20 hover:-translate-y-0.5 hover:bg-[#13295A]`;
 const secondary = `${btn} bg-white text-[#0B1F44] ring-1 ring-[#0B1F44]/15 hover:-translate-y-0.5 hover:ring-[#0B1F44]/30`;
 
-export default function LandingPage() {
+export default async function LandingPage() {
   const areas = localitiesOf('Gandhinagar');
+  const relocateOpen = await publicFeatureOn('relocate');
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-white text-[#0B1F44]">
@@ -178,6 +192,40 @@ export default function LandingPage() {
           </div>
         </section>
 
+        {/* ---------- Relocating for work (MASTER_PLAN.md step 1.5, behind the 'relocate' switch) ---------- */}
+        {relocateOpen && (
+          <section aria-labelledby="relocate" className="mx-auto max-w-6xl px-5 pt-20 sm:px-8">
+            <div className="grid grid-cols-1 items-center gap-8 rounded-[2rem] p-6 ring-1 ring-black/5 sm:p-10 lg:grid-cols-[1.2fr_1fr]" style={{ background: BRAND.cream }}>
+              <div>
+                <p className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-widest text-[#06A7B5]">
+                  <Briefcase className="size-4" aria-hidden /> Moving for work
+                </p>
+                <h2 id="relocate" className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Relocating to Gandhinagar?</h2>
+                <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-[#4A5568]">
+                  New job at GIFT City or a plant near Sanand? Tell us when you arrive and what you need. A local Relok
+                  coordinator finds your home, sorts the paperwork and arranges your move-in.
+                </p>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <Link href="/relocate?src=landing" className={`${primary} px-6 py-3.5 text-base`}>
+                    Get relocation help <ArrowRight className="size-4" aria-hidden />
+                  </Link>
+                  <Link href="/relocate?src=landing-hr" className={`${secondary} px-6 py-3.5 text-base`}>
+                    Moving a team? Talk to us
+                  </Link>
+                </div>
+              </div>
+              <ul className="space-y-3">
+                {RELOCATE_POINTS.map(({ icon: Icon, text }) => (
+                  <li key={text} className="flex items-start gap-3 rounded-2xl bg-white p-4 text-[15px] ring-1 ring-black/5">
+                    <Icon className="mt-0.5 size-5 shrink-0 text-[#FF5A5F]" aria-hidden />
+                    {text}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
+
         {/* ---------- Closing call to action ---------- */}
         <section className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
           <div className="relative overflow-hidden rounded-[2rem] bg-[#0B1F44] px-6 py-14 text-center text-white sm:px-12">
@@ -213,6 +261,7 @@ export default function LandingPage() {
             <span>© {new Date().getFullYear()} · Made for Gandhinagar</span>
           </div>
           <nav className="flex flex-wrap gap-4">
+            {relocateOpen && <Link href="/relocate?src=footer" className="hover:text-ink">Relocation help</Link>}
             <Link href="/safety" className="hover:text-ink">Safety centre</Link>
             <Link href="/terms" className="hover:text-ink">Terms</Link>
             <Link href="/privacy" className="hover:text-ink">Privacy</Link>

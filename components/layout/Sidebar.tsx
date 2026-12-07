@@ -20,7 +20,7 @@ export function Sidebar({ viewer }: { viewer: ShellViewer }) {
       </div>
 
       <nav aria-label="Main" className="flex-1 space-y-0.5 overflow-y-auto px-3">
-        {navFor(viewer.isStaff, viewer.role).map((item, i, all) => {
+        {navFor(viewer.isStaff, viewer.role, viewer.features).map((item, i, all) => {
           const active = isActivePath(pathname, item.href);
           const Icon = item.icon;
           return (

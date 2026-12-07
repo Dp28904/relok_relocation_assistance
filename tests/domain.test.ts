@@ -45,7 +45,7 @@ describe('match score', () => {
 
 describe('mappers', () => {
   const listing: ListingCardRow = {
-    id: 'l1', owner_id: 'o1', title: 'PG', description: 'd', monthly_rent: 8500, property_type: 'Hostel', address: 'a',
+    id: 'l1', owner_id: 'o1', title: 'PG', description: 'd', monthly_rent: 8500, property_type: 'Hostel',
     locality: 'Maninagar', city: 'Ahmedabad', created_at: '2026-12-01T00:00:00Z', gender_preference: 'Male',
     details: { kind: 'hostel', occupancy: 'triple' },
     property_images: [{ url: 'b.jpg', display_order: 2 }, { url: 'a.jpg', display_order: 0 }],

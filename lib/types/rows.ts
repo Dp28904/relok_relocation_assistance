@@ -21,7 +21,7 @@ export interface OwnerSummary {
 /** One listing as shown on a card (see CARD_SELECT). Only the cover photo is fetched. */
 export type ListingCardRow = Pick<
   Property,
-  | 'id' | 'owner_id' | 'title' | 'description' | 'monthly_rent' | 'property_type' | 'address'
+  | 'id' | 'owner_id' | 'title' | 'description' | 'monthly_rent' | 'property_type'
   | 'locality' | 'city' | 'created_at' | 'gender_preference'
 > & {
   details: ListingDetails | null
@@ -38,7 +38,8 @@ export type ListingCardRow = Pick<
 }
 
 /** One listing with everything for its own page (see DETAIL_SELECT). */
-export type ListingDetailRow = Omit<Property, 'details'> & {
+/** The exact location columns are private (migration 029), so they are never part of a listing row. */
+export type ListingDetailRow = Omit<Property, 'details' | 'address' | 'latitude' | 'longitude'> & {
   details: ListingDetails | null
   property_images: { id: string; url: string; display_order: number; is_primary: boolean; category: string | null }[] | null
   property_amenities: { amenities: Embedded<{ name: string }> }[] | null

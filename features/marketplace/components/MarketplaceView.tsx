@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { BedDouble, Search, SearchX, Users } from 'lucide-react';
+import { ArrowRight, BedDouble, MapPinPlus, Search, SearchX, Users } from 'lucide-react';
+import Link from 'next/link';
 import { getMarketplaceData } from '@/actions/marketplace.actions';
 import { useServerData } from '@/hooks/useServerData';
 import { PageHeader } from '@/components/layout/PageContainer';
@@ -32,8 +33,11 @@ const RENT_CAPS = [10000, 15000, 20000, 30000];
 export function MarketplaceView({
   home,
   initial,
+  requestOpen = false,
 }: {
   home: { city: string; area: string | null };
+  /** "Request a place" is on (the 'relocate' switch): offer it next to the results. */
+  requestOpen?: boolean;
   /** The first results, fetched by the page on the server for this city and area. */
   initial?: { city: string; area: string; roomType: string; result: Awaited<ReturnType<typeof getMarketplaceData>> };
 }) {
@@ -84,6 +88,16 @@ export function MarketplaceView({
       setMaxRent(null);
     });
   const more = tab === 'rooms' ? data?.hasMoreRooms : data?.hasMorePeople;
+  // "Request a place", carrying what they were looking for so the form starts filled in.
+  const requestHref = (src: string) => {
+    const p = new URLSearchParams({ src, city });
+    if (area) p.set('area', area);
+    if (roomType) p.set('type', roomType);
+    if (maxRent) p.set('budget', String(maxRent));
+    return `/relocate?${p}`;
+  };
+  const where = area || city;
+
   // Counts say "30+" while there is more to show.
   const countLabel = (n: number, hasMore?: boolean) => (hasMore ? `${n}+` : `${n}`);
 
@@ -142,6 +156,22 @@ export function MarketplaceView({
         </div>
       </div>
 
+      {requestOpen && tab === 'rooms' && (
+        <Link
+          href={requestHref('explore-banner')}
+          className="group flex items-center gap-3 rounded-xl border border-brand/20 bg-brand-soft px-4 py-3 text-sm transition-colors hover:border-brand/40"
+        >
+          <MapPinPlus className="size-5 shrink-0 text-brand" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium text-ink">Can&apos;t find the right place in {where}?</span>
+            <span className="block text-muted">Tell us the area, budget and dates. Our team finds it for you, including places not listed yet.</span>
+          </span>
+          <span className="hidden shrink-0 items-center gap-1 font-medium text-brand sm:inline-flex">
+            Request a place <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+          </span>
+        </Link>
+      )}
+
       {/* Rooms / People switch */}
       <div id="results" className="flex items-center justify-between gap-3">
         <div role="tablist" aria-label="What to show" className="inline-flex rounded-lg border border-line bg-white p-1">
@@ -196,18 +226,23 @@ export function MarketplaceView({
             icon={filtersActive ? SearchX : BedDouble}
             title={filtersActive ? 'No rooms match these filters' : `No rooms listed in ${city} yet`}
             description={
-              filtersActive
-                ? 'Try a different area, room type or rent limit.'
-                : 'Check another city, or be the first to list a room here.'
+              requestOpen
+                ? `Tell us what you need in ${where} and our team will find it for you.`
+                : filtersActive
+                  ? 'Try a different area, room type or rent limit.'
+                  : 'Check another city, or be the first to list a room here.'
             }
             action={
-              filtersActive ? (
-                <Button variant="secondary" fullWidth={false} onClick={clearFilters}>
-                  Clear filters
-                </Button>
-              ) : (
-                <ButtonLink href="/post">Post a room</ButtonLink>
-              )
+              <div className="flex flex-wrap justify-center gap-2">
+                {requestOpen && <ButtonLink href={requestHref('explore-empty')} fullWidth={false}>Request a place in {where}</ButtonLink>}
+                {filtersActive ? (
+                  <Button variant="secondary" fullWidth={false} onClick={clearFilters}>
+                    Clear filters
+                  </Button>
+                ) : (
+                  <ButtonLink href="/post" variant={requestOpen ? 'secondary' : 'primary'} fullWidth={false}>Post a room</ButtonLink>
+                )}
+              </div>
             }
           />
         )

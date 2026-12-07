@@ -17,7 +17,7 @@ export interface Viewer {
   city: string
   /** The neighbourhood on their profile, or null. Explore and Matches start with this area first. */
   locality: string | null
-  role: 'tenant' | 'owner' | 'admin'
+  role: 'tenant' | 'owner' | 'broker' | 'admin'
   isAdmin: boolean
   /** Admin or moderator: may open the admin area (after two-step verification where required). */
   isStaff: boolean

@@ -12,6 +12,7 @@ const base = z.object({
   NEXT_PUBLIC_SITE_URL: url('NEXT_PUBLIC_SITE_URL'),
   // Optional everywhere
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().optional(),
+  RELOCATION_LEADS_EMAIL: z.string().optional(),
   TRUSTED_PROXY_HOPS: z.string().regex(/^\d+$/, 'TRUSTED_PROXY_HOPS must be a number').optional(),
   SENTRY_DSN: z.string().url().optional().or(z.literal('')),
   RESEND_API_KEY: z.string().optional(),

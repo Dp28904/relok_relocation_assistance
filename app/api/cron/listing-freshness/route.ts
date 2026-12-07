@@ -51,5 +51,10 @@ export async function GET(request: Request) {
     sent += settled.filter((s) => s.status === 'fulfilled' && s.value).length;
   }
 
-  return NextResponse.json({ paused: result.expired.length, reminded: result.reminded.length, emailed: sent });
+  // Relocation leads (migration 031): personal details are deleted 18 months after the last update unless won.
+  // Runs here to stay within the cron jobs the plan allows; a failure does not fail the listing job.
+  const purge = await createAdminClient().rpc('purge_old_relocation_requests');
+  if (purge.error) console.error('[cron:listing-freshness] lead purge failed:', purge.error.message);
+
+  return NextResponse.json({ paused: result.expired.length, reminded: result.reminded.length, emailed: sent, leadsPurged: purge.data ?? 0 });
 }

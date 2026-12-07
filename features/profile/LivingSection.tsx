@@ -15,8 +15,11 @@ import type { MyResidence } from '@/lib/types/owner';
 export function LivingSection({
   accountType: initialType,
   residences: initialResidences,
+  isBroker = false,
 }: {
   accountType: 'tenant' | 'owner';
+  /** Brokers keep their account type; changing it needs Relok support. */
+  isBroker?: boolean;
   residences: MyResidence[];
 }) {
   const router = useRouter();
@@ -51,6 +54,13 @@ export function LivingSection({
         <KeyRound className="size-4 text-muted" aria-hidden /> How you use Relok
       </h2>
 
+      {isBroker ? (
+        <p className="rounded-lg border border-line bg-canvas p-3 text-sm text-ink">
+          <Building2 className="mb-1.5 size-4 text-brand" aria-hidden />
+          <span className="block font-medium">Broker</span>
+          <span className="block text-xs text-muted">You list places for owners. To change your account type, contact Relok support.</span>
+        </p>
+      ) : (
       <div role="radiogroup" aria-label="Account type" className="grid grid-cols-2 gap-2">
         {([
           ['tenant', 'Tenant', 'Looking for or sharing a place', Search],
@@ -73,7 +83,8 @@ export function LivingSection({
           </button>
         ))}
       </div>
-      {type === 'owner' && (
+      )}
+      {(type === 'owner' || isBroker) && (
         <Link href="/places" className="inline-block text-sm font-medium text-brand hover:underline">Open My places</Link>
       )}
 

@@ -10,6 +10,7 @@ import { exploreStart } from '@/features/marketplace/lib/query';
 import { createClient } from '@/lib/supabase/server';
 import { viewerCompletion } from '@/lib/server/completion';
 import { CompletionBanner } from '@/features/profile/CompletionBanner';
+import { featureOn } from '@/lib/features';
 
 export const metadata = {
   title: 'Explore · Relok',
@@ -22,7 +23,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   // The app shell already loaded the viewer (cached), so this costs nothing.
   const viewer = await getViewer();
   // Owners list places, they do not search for one: their home is My places.
-  if (viewer?.role === 'owner') redirect('/places');
+  if (viewer?.role === 'owner' || viewer?.role === 'broker') redirect('/places');
 
   // Explore and Matches open on an open city: a member whose profile says Ahmedabad (coming soon) starts in
   // Gandhinagar, with no area chosen (their area belongs to the other city).
@@ -32,16 +33,17 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   // rooms in it instead of loading them in a second request after it opens.
   const sp = await searchParams;
   const start = exploreStart((k) => (Array.isArray(sp[k]) ? sp[k]![0] : (sp[k] as string | undefined)), home);
-  const [result, completion] = await Promise.all([
+  const [result, completion, requestOpen] = await Promise.all([
     getMarketplaceData({ city: start.city, area: start.area || undefined, roomType: start.roomType || undefined }),
     viewer ? createClient().then((db) => viewerCompletion(db, viewer)) : null,
+    featureOn('relocate'),
   ]);
 
   return (
     <PageContainer>
       {completion && <CompletionBanner completion={completion} />}
       <Suspense>
-        <MarketplaceView home={home} initial={{ ...start, result }} />
+        <MarketplaceView home={home} initial={{ ...start, result }} requestOpen={requestOpen} />
       </Suspense>
     </PageContainer>
   );

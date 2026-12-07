@@ -111,3 +111,20 @@ describe('owner navigation', () => {
     expect(homeFor(null)).toBe('/home');
   });
 });
+
+describe('broker navigation (step 1.1)', () => {
+  it('brokers land on My places, like owners', () => {
+    expect(homeFor('broker')).toBe('/places');
+  });
+  it('brokers get the lister menu: My places, and no Explore, Matches or Post a room', () => {
+    const labels = navFor(false, 'broker').map((i) => i.label);
+    expect(labels).toContain('My places');
+    expect(labels).not.toContain('Explore');
+    expect(labels).not.toContain('Matches');
+    expect(labels).not.toContain('Post a room');
+    expect(labels).not.toContain('Admin');
+  });
+  it('the broker phone bar matches the owner one', () => {
+    expect(tabsFor('broker').map((i) => i.href)).toEqual(tabsFor('owner').map((i) => i.href));
+  });
+});

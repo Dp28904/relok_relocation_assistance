@@ -16,9 +16,11 @@ export default async function EditRoomPage({ params }: { params: Promise<{ id: s
   if (!Id.safeParse(id).success) notFound();
 
   // The id comes from the verified token, so the listing query starts at once.
-  const [viewerId, room] = await Promise.all([
+  const repo = createClient().then((db) => new PropertiesRepository(db));
+  const [viewerId, room, location] = await Promise.all([
     getViewerId(),
-    createClient().then((db) => new PropertiesRepository(db).findById(id)).catch(() => null),
+    repo.then((r) => r.findById(id)).catch(() => null),
+    repo.then((r) => r.location(id)).catch(() => null), // answers the owner only (migration 029)
   ]);
   if (!viewerId || !room || room.owner_id !== viewerId || room.status === 'deleted') notFound();
 
@@ -38,7 +40,7 @@ export default async function EditRoomPage({ params }: { params: Promise<{ id: s
           deposit: room.security_deposit,
           maintenance: room.maintenance_fee,
           availableFrom: room.available_from,
-          address: room.address,
+          address: location?.address ?? '',
           status: room.status,
           needsPayment: room.needs_payment,
           details: room.details ?? {},

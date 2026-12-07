@@ -95,7 +95,7 @@ export function toRoomListing(
     id: property.id,
     title: property.title,
     rent: property.monthly_rent,
-    location: property.locality || property.address,
+    location: property.locality || property.city,
     city: property.city,
     sharingType:
       property.property_type === 'PG' || property.property_type === 'Hostel' || property.property_type === 'Co-Living'

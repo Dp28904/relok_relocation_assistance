@@ -467,7 +467,7 @@ export function ProfileView({ initial }: { initial?: Awaited<ReturnType<typeof g
           </section>
 
           <PasswordCard />
-          <LivingSection accountType={overview.data?.accountType ?? 'tenant'} residences={overview.data?.residences ?? []} />
+          <LivingSection accountType={overview.data?.accountType ?? 'tenant'} isBroker={!!overview.data?.isBroker} residences={overview.data?.residences ?? []} />
           <AccountSection emailMessages={overview.data?.emailMessages ?? true} emailUpdates={overview.data?.emailUpdates ?? true} blocked={overview.data?.blocked ?? []} />
         </aside>
       </div>

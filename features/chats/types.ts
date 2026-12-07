@@ -6,6 +6,8 @@ export interface ChatMessage {
   /** "sending" and "failed" only exist on this device, before the server has the message. */
   state: 'sent' | 'sending' | 'failed';
   read: boolean;
+  /** Relok hid contact details in this message (migration 030). */
+  masked?: boolean;
 }
 
 export interface ChatPartner {

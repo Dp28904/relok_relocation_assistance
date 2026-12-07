@@ -56,7 +56,7 @@ export async function findListingCards(
   const ranked = rankByArea(
     merged.map((row) => ({ row, card: { ...toRoomListing(row), isSaved: saved.has(row.id) } })),
     { city: listingFilters.city!, name: area },
-    ({ row }) => `${row.locality ?? ''} ${row.address ?? ''}`
+    ({ row }) => row.locality ?? ''
   )
   return {
     items: ranked.slice(0, limit).map(({ card, areaTier, areaKm }) => ({ ...card, areaTier, areaKm })),

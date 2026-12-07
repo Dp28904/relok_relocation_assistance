@@ -19,6 +19,7 @@ interface MessageRow {
   content: string;
   created_at: string;
   read_at: string | null;
+  masked?: boolean;
 }
 
 const toMessage = (m: MessageRow, me: string): ChatMessage => ({
@@ -28,6 +29,7 @@ const toMessage = (m: MessageRow, me: string): ChatMessage => ({
   createdAt: m.created_at,
   state: 'sent',
   read: !!m.read_at,
+  masked: !!m.masked,
 });
 
 export function useChat(requestedId: string | null) {
@@ -69,7 +71,7 @@ export function useChat(requestedId: string | null) {
         `id, last_message_at,
          properties(id, title, monthly_rent, locality),
          conversation_participants(user_id),
-         messages(id, sender_id, content, created_at, read_at)`
+         messages(id, sender_id, content, created_at, read_at, masked)`
       )
       .order('last_message_at', { ascending: false, nullsFirst: false })
       .order('created_at', { referencedTable: 'messages', ascending: false })
@@ -181,7 +183,7 @@ export function useChat(requestedId: string | null) {
       const { data, error } = await supabase
         .from('messages')
         .insert({ conversation_id: conversationId, sender_id: uid, content: text })
-        .select('id, created_at')
+        .select('id, created_at, content, masked')
         .single();
 
       if (error) {
@@ -203,7 +205,12 @@ export function useChat(requestedId: string | null) {
           const real = t.messages.some((m) => m.id === data.id);
           const messages = real
             ? t.messages.filter((m) => m.id !== tempId)
-            : t.messages.map((m) => (m.id === tempId ? { ...m, id: data.id, createdAt: data.created_at, state: 'sent' as const } : m));
+            : t.messages.map((m) =>
+                m.id === tempId
+                  ? // The server may have hidden contact details: show what was actually stored.
+                    { ...m, id: data.id, text: data.content, masked: data.masked, createdAt: data.created_at, state: 'sent' as const }
+                  : m
+              );
           return { ...t, lastAt: data.created_at, messages };
         })
       );
@@ -248,6 +255,17 @@ export function useChat(requestedId: string | null) {
     }
   }, []);
 
+  // Whether contact details are hidden in the open chat (about a listing, or with an owner or broker,
+  // and not yet unlocked). Only used to warn before sending; the database does the hiding.
+  const [filtered, setFiltered] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    if (!activeId || activeId in filtered) return;
+    supabase.rpc('chat_contact_filtered', { p_conversation: activeId }).then(({ data }) => {
+      setFiltered((f) => ({ ...f, [activeId]: data === true }));
+    });
+  }, [supabase, activeId, filtered]);
+
   const active = threads.find((t) => t.id === activeId) ?? null;
-  return { me, threads, active, select, send, retry, remove, status, sendError, reload: load };
+  const contactFiltered = activeId ? filtered[activeId] === true : false;
+  return { me, threads, active, select, send, retry, remove, status, sendError, contactFiltered, reload: load };
 }

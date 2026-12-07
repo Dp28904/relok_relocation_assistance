@@ -12,7 +12,7 @@ type ReportStatusDb = Database['public']['Enums']['report_status']
 export interface AdminUserRow {
   id: string
   email: string
-  role: 'tenant' | 'owner' | 'admin'
+  role: 'tenant' | 'owner' | 'broker' | 'admin'
   /** Same rule as the member list: an owner has the owner role or a live listing. */
   kind: MemberKind
   isActive: boolean

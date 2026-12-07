@@ -1,6 +1,7 @@
 'use server'
 
 import { z } from 'zod'
+import { updateTag } from 'next/cache'
 import { defineAction } from '@/lib/server/action'
 import { ModerationRepository } from '@/lib/repositories/moderation.repository'
 import { toPage } from '@/lib/repositories/base'
@@ -10,6 +11,7 @@ import { applySuspension } from '@/lib/server/staff'
 import { emailMemberAfter } from '@/lib/server/notify'
 import { appealDecisionEmail } from '@/lib/email'
 import { invalidateViewer } from '@/lib/viewer'
+import { enabledFeatures, FEATURES } from '@/lib/features'
 import { toCsv, type Cell } from '@/lib/utils/csv'
 import { Id, NoInput, OptionalText, Paging } from '@/lib/validators/common'
 import type { AdminAppeal, AdminFeedback } from '@/lib/types/admin'
@@ -344,5 +346,32 @@ export const setFeedbackStatus = defineAction(
     if (error) throw error
     if (!data) throw new NotFoundError('Feedback not found.')
     return { id, status }
+  }
+)
+
+// ---------------------------------------------------------------------------
+// Feature switches (migration 028). Admins only; the database checks two-step verification again and audits it.
+// ---------------------------------------------------------------------------
+
+export const getFeatureSwitches = defineAction(
+  { name: 'getFeatureSwitches', access: 'admin', input: NoInput },
+  async () => {
+    const on = await enabledFeatures()
+    return FEATURES.map((name) => ({ name, on: on.has(name) }))
+  }
+)
+
+export const setFeatureSwitch = defineAction(
+  {
+    name: 'setFeatureSwitch',
+    access: 'admin',
+    input: z.object({ name: z.enum(FEATURES), on: z.boolean() }),
+    rateLimit: (_i, { user }) => [{ key: `feature-switch:${user!.id}`, max: 30, windowSeconds: 60 }],
+  },
+  async ({ name, on }, { db }) => {
+    const { error } = await db.rpc('set_feature', { p_name: name, p_on: on })
+    if (error) throw error
+    updateTag('features') // public pages (landing) show the change at once
+    return { name, on }
   }
 )

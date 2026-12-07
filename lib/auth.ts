@@ -9,7 +9,7 @@ export interface AuthUser {
   id: string
   email?: string
   /** From the Custom Access Token Hook (migration 014). Undefined if the hook is off. */
-  role?: 'tenant' | 'owner' | 'admin'
+  role?: 'tenant' | 'owner' | 'broker' | 'admin'
   /** false = suspended. Undefined if the hook is off. */
   active?: boolean
   /** true = moderator (handles reports, listings and appeals; no analytics, exports or staff management). */

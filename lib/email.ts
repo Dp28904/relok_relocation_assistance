@@ -252,3 +252,31 @@ export function paymentRejectedEmail(opts: { to: string; listingTitle: string; r
     button: { label: 'Open My places', href: `${siteUrl()}/places` },
   })
 }
+
+/** To Relok staff: someone asked for help relocating (/relocate, migration 031). */
+export function newRelocationLeadEmail(opts: {
+  to: string
+  name: string
+  kind: 'employee' | 'hr'
+  company: string | null
+  workplace: string
+  people: number
+  arrival: string | null
+  services: string[]
+}): Email {
+  const who = opts.kind === 'hr' ? `${opts.company ?? 'A company'} (HR / admin)` : opts.name
+  const lines = [
+    `From: ${opts.name}${opts.company ? `, ${opts.company}` : ''}`,
+    `Workplace: ${opts.workplace}`,
+    `People: ${opts.people}`,
+    `Arriving: ${opts.arrival ?? 'not given'}`,
+    `Wants: ${opts.services.length ? opts.services.join(', ') : 'not given'}`,
+  ]
+  const url = `${siteUrl()}/admin#leads`
+  return {
+    to: opts.to,
+    subject: `New relocation lead: ${who}`,
+    text: `${lines.join('\n')}\n\nOpen Admin → Leads: ${url}\n\nContact details are in the admin area, not in this email.`,
+    html: `<p>${lines.map(escapeHtml).join('<br>')}</p><p><a href="${url}">Open Admin → Leads</a></p><p style="color:#666">Contact details are in the admin area, not in this email.</p>`,
+  }
+}

@@ -72,7 +72,7 @@ export function UserMenu({ viewer, compact = false }: { viewer: ShellViewer; com
           <div className="px-3 py-2">
             <p className="truncate text-sm font-medium text-ink">{viewer.name}</p>
             <p className="truncate text-xs text-muted">
-              {viewer.isAdmin ? 'Administrator' : viewer.isModerator ? 'Moderator' : viewer.role === 'owner' ? 'Room owner' : 'Member'} · {viewer.city}
+              {viewer.isAdmin ? 'Administrator' : viewer.isModerator ? 'Moderator' : viewer.role === 'owner' ? 'Room owner' : viewer.role === 'broker' ? 'Broker' : 'Member'} · {viewer.city}
             </p>
           </div>
           <div className="my-1 h-px bg-line" />

@@ -8,7 +8,7 @@ import { ListingDetailsSchema } from '@/lib/validators/listing-details'
 export const CitySchema = z.enum(CITIES as [string, ...string[]], { message: 'Relok is live in Gandhinagar and Ahmedabad only' })
 
 // Common enums matching DATABASE_SCHEMA_DESIGN_V2.md
-export const UserRoleSchema = z.enum(['tenant', 'owner', 'admin'])
+export const UserRoleSchema = z.enum(['tenant', 'owner', 'broker', 'admin'])
 export const PropertyStatusSchema = z.enum(['active', 'paused', 'deleted'])
 export const PropertyTypeSchema = z.enum(['PG', 'Hostel', 'Apartment', 'Independent Room', 'Co-Living'])
 export const FurnishedStatusSchema = z.enum(['Full', 'Semi', 'Unfurnished'])

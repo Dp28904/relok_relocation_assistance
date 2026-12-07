@@ -47,6 +47,7 @@ export function ChatView() {
             key={chat.active.id}
             thread={chat.active}
             sendError={chat.sendError}
+            contactFiltered={chat.contactFiltered}
             onSend={chat.send}
             onRetry={chat.retry}
             onBack={() => chat.select(null)}

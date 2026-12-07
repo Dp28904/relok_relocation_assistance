@@ -2,6 +2,7 @@ import React from 'react';
 import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
 import { getViewer } from '@/lib/viewer';
+import { enabledFeatures } from '@/lib/features';
 
 export const metadata = {
   title: 'Relok',
@@ -13,7 +14,7 @@ export const metadata = {
  * admin navigation only for admins, and suspended accounts are signed out.
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const viewer = await getViewer();
+  const [viewer, features] = await Promise.all([getViewer(), enabledFeatures()]);
   if (!viewer) redirect('/login');
   if (!viewer.isActive) redirect('/auth/signout?reason=suspended');
   // A verified mobile number is required before anything else (actions check it again on the server).
@@ -30,6 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         isAdmin: viewer.isAdmin,
         isStaff: viewer.isStaff,
         isModerator: viewer.isModerator,
+        features: [...features],
       }}
     >
       {children}

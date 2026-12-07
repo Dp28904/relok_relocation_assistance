@@ -27,7 +27,8 @@ export const exportMyData = defineAction(
     const [account, profile, listings, favorites, blocks, reports, settings, feedback, participations] = await Promise.all([
       db.from('users').select('email, role, created_at').eq('id', user.id).maybeSingle(),
       admin.from('profiles').select('*, user_preferences(*), house_rules(*)').eq('user_id', user.id).maybeSingle(),
-      db.from('properties').select('*, property_images(url, category, display_order), property_amenities(amenities(name))').eq('owner_id', user.id),
+      // admin client: the exact address is hidden from the API (migration 029), but it is the owner's own data
+      admin.from('properties').select('*, property_images(url, category, display_order), property_amenities(amenities(name))').eq('owner_id', user.id),
       db.from('favorites').select('property_id, created_at').eq('user_id', user.id),
       db.from('blocks').select('blocked_id, created_at').eq('blocker_id', user.id),
       db.from('reports').select('target_type, target_id, reason, description, status, created_at').eq('reporter_id', user.id),
@@ -146,5 +147,23 @@ export const setAccountType = defineAction(
     if (error) throw error
     invalidateViewer(user.id) // the menu changes with the account type
     return { type }
+  }
+)
+
+/**
+ * Turns this account into a broker account. One way only: a broker cannot switch back
+ * (MASTER_PLAN.md step 1.1). The database refuses while the 'brokers' switch is off.
+ */
+export const becomeBroker = defineAction(
+  {
+    name: 'becomeBroker',
+    input: NoInput,
+    rateLimit: (_i, { user }) => [{ key: `become-broker:${user!.id}`, max: 5, windowSeconds: HOUR }],
+  },
+  async (_input, { db, user }) => {
+    const { error } = await db.rpc('become_broker')
+    if (error) throw error
+    invalidateViewer(user.id)
+    return { role: 'broker' as const }
   }
 )

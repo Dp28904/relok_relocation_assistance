@@ -185,7 +185,8 @@ SELECT public.create_property(jsonb_build_object(
   'address','#12/B, near "Shiv Mandir" (opp. 2nd gate) - Satellite, Ahmedabad!!!','city','Ahmedabad','bedrooms',2,'bathrooms',1,
   'furnished','Semi','available_from','2020-01-01','gender_preference','Any','food_preference','Both')) AS free_id \gset
 SELECT pg_temp.check('free text: short title, one-word description, symbols in address, past date, huge deposit all accepted',
-  (SELECT title = '2bhk!!' AND address LIKE '%Shiv Mandir%' FROM properties WHERE id = :'free_id'));
+  (SELECT title = '2bhk!!' FROM properties WHERE id = :'free_id')
+  AND (SELECT address LIKE '%Shiv Mandir%' FROM public.listing_location(:'free_id')));  -- address is private since 029
 RESET ROLE;
 
 -- ---------------- Notifications (migration 019) ----------------

@@ -18,6 +18,7 @@ export default function PrivacyPage() {
           <li><strong>Account:</strong> email, name, password (stored only as a secure hash), and the sign-in method (email, Google or Facebook).</li>
           <li><strong>Profile:</strong> city, area, date of birth, gender, occupation, bio and photo, and your living preferences (budget, food, smoking, tidiness). Phone number is optional and never shown to other members.</li>
           <li><strong>Listings:</strong> the details, address and photos you post.</li>
+          <li><strong>Relocation requests:</strong> if you ask for help moving (relok.co/relocate): your name, email, mobile, company, workplace, dates and what you need. Only Relok staff see them, and they are deleted 18 months after the last update unless we work together.</li>
           <li><strong>Messages</strong> you send inside {LEGAL.product}, and reports or blocks you make.</li>
           <li><strong>Technical data:</strong> error reports and basic security logs (such as sign-in attempts). We do not use advertising trackers.</li>
         </ul>
@@ -35,7 +36,7 @@ export default function PrivacyPage() {
 
       <Section title="3. Who can see what">
         <ul>
-          <li><strong>Other signed-in members</strong> see your name, photo, age, occupation, area, bio and preferences, and your listings (including the address). Your email, date of birth and phone number are not shown.</li>
+          <li><strong>Other signed-in members</strong> see your name, photo, age, occupation, area, bio and preferences, and your listings (the area and city, not the exact address, which only you and Relok staff can see). Your email, date of birth and phone number are not shown.</li>
           <li><strong>Search engines and visitors</strong> may see limited listing information on public area pages (title, rent, area and cover photo), never addresses or contact details.</li>
           <li><strong>Our team</strong> can see reports and the content they refer to, to moderate.</li>
         </ul>

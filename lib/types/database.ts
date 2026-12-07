@@ -198,6 +198,7 @@ export type Database = {
       };
       conversations: {
         Row: {
+          contact_unlocked_at: string | null;
           created_at: string;
           id: string;
           last_message_at: string | null;
@@ -206,6 +207,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          contact_unlocked_at?: string | null;
           created_at?: string;
           id?: string;
           last_message_at?: string | null;
@@ -213,6 +215,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          contact_unlocked_at?: string | null;
           created_at?: string;
           id?: string;
           last_message_at?: string | null;
@@ -478,6 +481,7 @@ export type Database = {
           content: string;
           conversation_id: string;
           created_at: string;
+          masked: boolean;
           id: string;
           read_at: string | null;
           sender_id: string;
@@ -487,6 +491,7 @@ export type Database = {
           content: string;
           conversation_id: string;
           created_at?: string;
+          masked?: boolean;
           id?: string;
           read_at?: string | null;
           sender_id: string;
@@ -495,6 +500,7 @@ export type Database = {
           content?: string;
           conversation_id?: string;
           created_at?: string;
+          masked?: boolean;
           id?: string;
           read_at?: string | null;
           sender_id?: string;
@@ -609,6 +615,8 @@ export type Database = {
       properties: {
         Row: {
           address: string;
+          approx_lat: number | null;
+          approx_lng: number | null;
           auto_paused_at: string | null;
           available_from: string;
           balcony: boolean;
@@ -688,6 +696,8 @@ export type Database = {
         };
         Update: {
           address?: string;
+          approx_lat?: number | null;
+          approx_lng?: number | null;
           auto_paused_at?: string | null;
           available_from?: string;
           balcony?: boolean;
@@ -890,6 +900,78 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      relocation_requests: {
+        Row: {
+          arrival_date: string | null;
+          assigned_to: string | null;
+          budget_monthly: number | null;
+          company: string | null;
+          contact_name: string;
+          created_at: string;
+          email: string;
+          family_size: number | null;
+          id: string;
+          notes: string | null;
+          people: number;
+          phone: string;
+          requester_kind: string;
+          services: string[];
+          source: string | null;
+          staff_note: string | null;
+          status: string;
+          stay_months: number | null;
+          updated_at: string;
+          user_id: string | null;
+          workplace: string;
+        };
+        Insert: {
+          arrival_date?: string | null;
+          assigned_to?: string | null;
+          budget_monthly?: number | null;
+          company?: string | null;
+          contact_name: string;
+          created_at?: string;
+          email: string;
+          family_size?: number | null;
+          id?: string;
+          notes?: string | null;
+          people?: number;
+          phone: string;
+          requester_kind: string;
+          services?: string[];
+          source?: string | null;
+          staff_note?: string | null;
+          status?: string;
+          stay_months?: number | null;
+          updated_at?: string;
+          user_id?: string | null;
+          workplace: string;
+        };
+        Update: {
+          arrival_date?: string | null;
+          assigned_to?: string | null;
+          budget_monthly?: number | null;
+          company?: string | null;
+          contact_name?: string;
+          created_at?: string;
+          email?: string;
+          family_size?: number | null;
+          id?: string;
+          notes?: string | null;
+          people?: number;
+          phone?: string;
+          requester_kind?: string;
+          services?: string[];
+          source?: string | null;
+          staff_note?: string | null;
+          status?: string;
+          stay_months?: number | null;
+          updated_at?: string;
+          user_id?: string | null;
+          workplace?: string;
+        };
+        Relationships: [];
       };
       reports: {
         Row: {
@@ -1162,11 +1244,20 @@ export type Database = {
       approve_listing_payment: { Args: { p_note?: string; p_payment_id: string }; Returns: Json };
       approve_payments_by_utr: { Args: { p_rows: Json }; Returns: Json };
       can_access_conversation: { Args: { conv_id: string }; Returns: boolean };
+      become_broker: { Args: Record<PropertyKey, never>; Returns: undefined };
       cancel_listing_payment: { Args: { p_payment_id: string }; Returns: undefined };
       conversation_has_block: { Args: { conv_id: string }; Returns: boolean };
       create_property: { Args: { amenity_names?: string[]; listing: Json }; Returns: string };
       custom_access_token_hook: { Args: { event: Json }; Returns: Json };
+      enabled_features: { Args: Record<PropertyKey, never>; Returns: string[] };
+      feature_on: { Args: { p_name: string }; Returns: boolean };
+      chat_contact_filtered: { Args: { p_conversation: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      purge_old_relocation_requests: { Args: Record<PropertyKey, never>; Returns: number };
+      listing_location: {
+        Args: { p_property_id: string };
+        Returns: { address: string; latitude: number | null; longitude: number | null }[];
+      };
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_user_active: { Args: { uid: string }; Returns: boolean };
       list_listing_payments: {
@@ -1257,6 +1348,7 @@ export type Database = {
         }[];
       };
       set_account_type: { Args: { p_type: string }; Returns: undefined };
+      set_feature: { Args: { p_name: string; p_on: boolean }; Returns: undefined };
       set_listing_lifecycle: { Args: { p_action: string; p_id: string }; Returns: Json };
       show_limit: { Args: Record<PropertyKey, never>; Returns: number };
       show_trgm: { Args: { "": string }; Returns: string[] };
@@ -1285,7 +1377,7 @@ export type Database = {
         | "Other";
       report_status: "open" | "in_review" | "resolved" | "rejected";
       smoking_preference: "Allowed" | "Not Allowed" | "Occasional";
-      user_role: "tenant" | "owner" | "admin";
+      user_role: "tenant" | "owner" | "admin" | "broker";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -1417,7 +1509,7 @@ export const Constants = {
       ],
       report_status: ["open", "in_review", "resolved", "rejected"],
       smoking_preference: ["Allowed", "Not Allowed", "Occasional"],
-      user_role: ["tenant", "owner", "admin"],
+      user_role: ["tenant", "owner", "admin", "broker"],
     },
   },
 } as const;

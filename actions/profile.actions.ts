@@ -59,7 +59,9 @@ export const getProfileOverview = defineAction(
       emailMessages: notifications.data?.email_messages ?? true,
       emailUpdates: notifications.data?.email_updates ?? true,
       blocked,
-      accountType: (account.data?.role === 'owner' ? 'owner' : 'tenant') as 'tenant' | 'owner',
+      // Brokers list places, so they count as owners for the profile checklist; they cannot switch type.
+      accountType: (account.data?.role === 'owner' || account.data?.role === 'broker' ? 'owner' : 'tenant') as 'tenant' | 'owner',
+      isBroker: account.data?.role === 'broker',
       phone: account.data?.phone ?? null,
       phoneVerified: !!account.data?.phone_verified_at,
       residences: (residences.data ?? []) as unknown as MyResidence[],

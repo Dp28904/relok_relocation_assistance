@@ -116,7 +116,7 @@ export interface AdminMember {
   email: string
   name: string | null
   city: string | null
-  role: 'tenant' | 'owner' | 'admin'
+  role: 'tenant' | 'owner' | 'broker' | 'admin'
   kind: MemberKind
   isActive: boolean
   isModerator: boolean

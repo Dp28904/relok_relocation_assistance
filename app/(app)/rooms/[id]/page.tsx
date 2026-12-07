@@ -33,16 +33,20 @@ const loadRoom = cache(async (id: string) => {
   if (!Id.safeParse(id).success) return null;
   try {
     const db = await createClient();
-    // Three independent reads, started together: the listing, who is signed in, and who lives there.
-    const [room, viewerId, residents] = await Promise.all([
-      new PropertiesRepository(db).findById(id),
+    // Four independent reads, started together: the listing, who is signed in, who lives there, and the
+    // exact address (null unless the viewer is the owner or staff: migration 029).
+    const repo = new PropertiesRepository(db);
+    const [room, viewerId, residents, location] = await Promise.all([
+      repo.findById(id),
       getViewerId(),
       db.rpc('listing_residents', { p_property_id: id }),
+      repo.location(id).catch(() => null),
     ]);
     return {
       room,
       saved: (room.favorites?.length ?? 0) > 0,
       viewerId,
+      address: location?.address ?? null,
       residents: (residents.data ?? []) as { profile_id: string; first_name: string; occupation: string | null; move_in: string | null }[],
     };
   } catch {
@@ -58,7 +62,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function RoomPage({ params }: { params: Promise<{ id: string }> }) {
   const data = await loadRoom((await params).id);
   if (!data) notFound();
-  const { room, saved, viewerId, residents } = data;
+  const { room, saved, viewerId, residents, address } = data;
 
   const owner = one(room.owner);
   const gallery: { url: string; category: string | null }[] = [...(room.property_images ?? [])]
@@ -138,10 +142,24 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
 
           <section aria-labelledby="facts">
             <h2 id="facts" className="text-base font-semibold text-ink">Key details</h2>
-            <p className="mt-3 rounded-lg border border-line bg-white p-3.5 text-sm">
-              <span className="block text-xs text-muted">Address</span>
-              <span className="mt-1 block whitespace-pre-line break-words font-medium text-ink">{room.address}</span>
-            </p>
+            {address ? (
+              <p className="mt-3 rounded-lg border border-line bg-white p-3.5 text-sm">
+                <span className="block text-xs text-muted">{isOwner ? 'Address (only you and Relok staff can see it)' : 'Address (staff view)'}</span>
+                <span className="mt-1 block whitespace-pre-line break-words font-medium text-ink">{address}</span>
+              </p>
+            ) : (
+              <p className="mt-3 flex gap-2.5 rounded-lg border border-line bg-white p-3.5 text-sm">
+                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+                <span>
+                  <span className="block font-medium text-ink">
+                    {room.locality ? `${room.locality}, ` : ''}{room.city}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted">
+                    The exact address is kept private to protect the owner. Message {ownerName} to arrange a visit.
+                  </span>
+                </span>
+              </p>
+            )}
             <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
               {facts.map(([label, value]) => (
                 <div key={label} className="rounded-lg border border-line bg-white p-3.5">

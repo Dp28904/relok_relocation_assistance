@@ -197,7 +197,7 @@ In production the app refuses to start (`lib/env.ts`, run from `instrumentation.
 | **Automatic payment confirmation** | Payments are matched by a person (or a bank-statement import). A gateway or a bank API would confirm them without anyone looking. `lib/billing.ts` keeps the swap contained. |
 | **Edge firewall** (Vercel Firewall or Cloudflare) | Bot management, per-IP rate rules on page loads and search endpoints, DDoS absorption. |
 | **Audit log for sign-in events** | Admin actions are now logged. Password changes and sign-ins are only in Supabase's Auth logs. |
-| **Exact listing locations** | Signed-in users can still read each listing's exact address and coordinates. Consider storing an approximate location for display and revealing the exact one only after the owner replies. |
+| **Exact listing locations** | Done in migration 029: members cannot read `address`, `latitude` or `longitude` (column privileges). `approx_lat`/`approx_lng` sit 150–400 m away. `listing_location()` returns the exact address to the owner and staff only, and logs staff reads in `address_reveals`. Phase 3 adds the visit window. |
 | **Nonce-based CSP** | Removes `'unsafe-inline'` for scripts; costs static rendering for every page. |
 | **Penetration test** | Before public launch, by someone who didn't write the code. |
 

@@ -8,11 +8,13 @@ export interface ShellViewer {
   email: string;
   avatarUrl: string | null;
   city: string;
-  role: 'tenant' | 'owner' | 'admin';
+  role: 'tenant' | 'owner' | 'broker' | 'admin';
   isAdmin: boolean;
   /** Admin or moderator: sees the Admin entry. */
   isStaff: boolean;
   isModerator: boolean;
+  /** Feature switches that are on (migration 028): decides switch-dependent menu items. */
+  features: string[];
 }
 
 export function AppShell({ viewer, children }: { viewer: ShellViewer; children: React.ReactNode }) {

@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function MatchesPage() {
   const viewer = await getViewer();
-  if (viewer?.role === 'owner') redirect('/places'); // owners are not looking for a roommate
+  if (viewer?.role === 'owner' || viewer?.role === 'broker') redirect('/places'); // owners are not looking for a roommate
 
   // Explore and Matches open on an open city: a member whose profile says Ahmedabad (coming soon) starts in
   // Gandhinagar, with no area chosen (their area belongs to the other city).

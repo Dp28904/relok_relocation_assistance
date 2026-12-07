@@ -9,6 +9,7 @@ import { ReportDialog } from '@/features/reporting/components/ReportDialog';
 import { BlockDialog } from '@/features/reporting/components/BlockDialog';
 import { rupees } from '@/lib/format';
 import { clock, dayLabel, sameDay } from '../lib/time';
+import { hasContactDetails } from '@/lib/contact-filter';
 import { MAX_MESSAGE_LENGTH, type ChatMessage, type ChatThread } from '../types';
 
 function Bubble({ m, onRetry }: { m: ChatMessage; onRetry: () => void }) {
@@ -16,6 +17,11 @@ function Bubble({ m, onRetry }: { m: ChatMessage; onRetry: () => void }) {
     <div className={`flex ${m.mine ? 'justify-end' : 'justify-start'}`}>
       <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm ${m.mine ? 'rounded-br-md bg-brand text-white' : 'rounded-bl-md bg-canvas text-ink'}`}>
         <p className="whitespace-pre-wrap break-words">{m.text}</p>
+        {m.masked && (
+          <p className={`mt-1 text-[11px] ${m.mine ? 'text-white/80' : 'text-muted'}`}>
+            {m.mine ? 'Relok hid your contact details to keep both of you safe. They can be shared after a confirmed visit.' : 'Contact details were hidden by Relok.'}
+          </p>
+        )}
         <p className={`mt-0.5 flex items-center justify-end gap-1 text-[11px] ${m.mine ? 'text-white/75' : 'text-faint'}`}>
           {m.state === 'failed' ? (
             <button type="button" onClick={onRetry} className="inline-flex items-center gap-1 font-medium underline cursor-pointer">
@@ -37,6 +43,7 @@ function Bubble({ m, onRetry }: { m: ChatMessage; onRetry: () => void }) {
 export function ChatPanel({
   thread,
   sendError,
+  contactFiltered = false,
   onSend,
   onRetry,
   onBack,
@@ -44,6 +51,8 @@ export function ChatPanel({
 }: {
   thread: ChatThread;
   sendError: string;
+  /** Contact details are hidden in this chat (migration 030): warn while typing one. */
+  contactFiltered?: boolean;
   onSend: (text: string) => void;
   onRetry: (id: string) => void;
   onBack: () => void;
@@ -114,6 +123,11 @@ export function ChatPanel({
       </div>
 
       {sendError && <div className="px-3 pb-2"><FormAlert>{sendError}</FormAlert></div>}
+      {contactFiltered && hasContactDetails(draft) && (
+        <p role="status" className="mx-3 mb-2 rounded-lg bg-canvas px-3 py-2 text-xs text-muted">
+          Phone numbers, emails and WhatsApp links are hidden in this chat until a visit is confirmed. Keep talking here: Relok can help only with deals made through Relok.
+        </p>
+      )}
 
       <form
         onSubmit={(e) => { e.preventDefault(); submit(); }}
