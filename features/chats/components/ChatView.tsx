@@ -10,7 +10,7 @@ import { ConversationList } from './ConversationList';
 import { ChatPanel } from './ChatPanel';
 
 /** Messages screen: list and conversation side by side on desktop, one at a time on a phone. */
-export function ChatView() {
+export function ChatView({ agreementsOn = false }: { agreementsOn?: boolean }) {
   const chat = useChat(useSearchParams().get('c'));
 
   if (chat.status === 'loading') {
@@ -48,6 +48,7 @@ export function ChatView() {
             thread={chat.active}
             sendError={chat.sendError}
             contactFiltered={chat.contactFiltered}
+            agreementsOn={agreementsOn}
             onSend={chat.send}
             onRetry={chat.retry}
             onBack={() => chat.select(null)}

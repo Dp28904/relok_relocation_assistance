@@ -10,6 +10,7 @@ import { BlockDialog } from '@/features/reporting/components/BlockDialog';
 import { rupees } from '@/lib/format';
 import { clock, dayLabel, sameDay } from '../lib/time';
 import { hasContactDetails } from '@/lib/contact-filter';
+import { StartAgreementButton } from '@/features/agreements/StartAgreementButton';
 import { MAX_MESSAGE_LENGTH, type ChatMessage, type ChatThread } from '../types';
 
 function Bubble({ m, onRetry }: { m: ChatMessage; onRetry: () => void }) {
@@ -44,6 +45,7 @@ export function ChatPanel({
   thread,
   sendError,
   contactFiltered = false,
+  agreementsOn = false,
   onSend,
   onRetry,
   onBack,
@@ -53,6 +55,8 @@ export function ChatPanel({
   sendError: string;
   /** Contact details are hidden in this chat (migration 030): warn while typing one. */
   contactFiltered?: boolean;
+  /** Rent agreements are on (migration 038): a listing chat offers "Start rent agreement". */
+  agreementsOn?: boolean;
   onSend: (text: string) => void;
   onRetry: (id: string) => void;
   onBack: () => void;
@@ -104,6 +108,12 @@ export function ChatPanel({
           <span className="min-w-0 flex-1 truncate text-ink">{listing.title}</span>
           <span className="shrink-0 text-muted">{rupees(listing.rent)}/mo</span>
         </Link>
+      )}
+      {listing && agreementsOn && (
+        <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-2 text-xs text-muted">
+          <span>Agreed on the place? Make the rent agreement here: terms, fee and Aadhaar e-sign in one place.</span>
+          <StartAgreementButton propertyId={listing.id} otherUserId={partner.userId} />
+        </div>
       )}
 
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-4" role="log" aria-live="polite">

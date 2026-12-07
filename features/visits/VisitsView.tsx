@@ -10,11 +10,12 @@ import { Button } from '@/components/ui/Button';
 import { FormAlert, inputClasses } from '@/components/ui/Input';
 import { EmptyState, Skeleton } from '@/components/common/EmptyState';
 import { VISIT_STATUS_LABEL, visitTime, type MyVisit } from '@/lib/visits';
+import { StartAgreementButton } from '@/features/agreements/StartAgreementButton';
 
 const TONE = { requested: 'warn', confirmed: 'brand', declined: 'neutral', cancelled: 'neutral', done: 'neutral', no_show: 'neutral' } as const;
 
 /** Both sides of visits (migration 037): requests for your places first, then the visits you asked for. */
-export function VisitsView({ initial }: { initial?: Awaited<ReturnType<typeof listMyVisits>> }) {
+export function VisitsView({ initial, agreementsOn = false }: { initial?: Awaited<ReturnType<typeof listMyVisits>>; agreementsOn?: boolean }) {
   const list = useServerData(() => listMyVisits(), [], initial);
   const visits = list.data ?? [];
   const hosting = visits.filter((v) => v.role === 'host');
@@ -30,20 +31,20 @@ export function VisitsView({ initial }: { initial?: Awaited<ReturnType<typeof li
       {hosting.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-base font-semibold text-ink">Visits to your places</h2>
-          {hosting.map((v) => <VisitCard key={v.id} v={v} onChanged={list.reload} />)}
+          {hosting.map((v) => <VisitCard key={v.id} v={v} onChanged={list.reload} agreementsOn={agreementsOn} />)}
         </section>
       )}
       {mine.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-base font-semibold text-ink">Your visits</h2>
-          {mine.map((v) => <VisitCard key={v.id} v={v} onChanged={list.reload} />)}
+          {mine.map((v) => <VisitCard key={v.id} v={v} onChanged={list.reload} agreementsOn={agreementsOn} />)}
         </section>
       )}
     </div>
   );
 }
 
-function VisitCard({ v, onChanged }: { v: MyVisit; onChanged: () => void }) {
+function VisitCard({ v, onChanged, agreementsOn }: { v: MyVisit; onChanged: () => void; agreementsOn: boolean }) {
   const [pick, setPick] = useState(v.proposed_times[0]);
   const [link, setLink] = useState('');
   const [note, setNote] = useState('');
@@ -116,8 +117,11 @@ function VisitCard({ v, onChanged }: { v: MyVisit; onChanged: () => void }) {
         </div>
       )}
 
-      {/* Either side: cancel an open visit; host: mark a past one */}
+      {/* Either side: cancel an open visit; host: mark a past one; after a visit, start the agreement */}
       <div className="mt-3 flex flex-wrap gap-2">
+        {agreementsOn && (v.status === 'confirmed' || v.status === 'done') && (
+          <StartAgreementButton propertyId={v.property_id} otherUserId={v.other_user_id} />
+        )}
         {(v.status === 'requested' || v.status === 'confirmed') && !(v.role === 'host' && v.status === 'requested') && !past && (
           <Button size="sm" variant="secondary" fullWidth={false} isLoading={busy === 'cancel'} onClick={() => run('cancel', () => cancelVisit({ visitId: v.id }))}>
             Cancel visit

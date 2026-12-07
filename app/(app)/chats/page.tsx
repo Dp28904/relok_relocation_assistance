@@ -1,6 +1,7 @@
 import React, { Suspense } from 'react';
 import { PageContainer, PageHeader } from '@/components/layout/PageContainer';
 import { ChatView } from '@/features/chats/components/ChatView';
+import { featureOn } from '@/lib/features';
 
 export const metadata = {
   title: 'Messages · Relok',
@@ -9,12 +10,13 @@ export const metadata = {
 
 export const dynamic = 'force-dynamic';
 
-export default function ChatsPage() {
+export default async function ChatsPage() {
+  const agreementsOn = await featureOn('agreements');
   return (
     <PageContainer>
       <PageHeader title="Messages" />
       <Suspense>
-        <ChatView />
+        <ChatView agreementsOn={agreementsOn} />
       </Suspense>
     </PageContainer>
   );

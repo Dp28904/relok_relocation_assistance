@@ -35,7 +35,7 @@ export type CheckoutResult =
   | { status: 'cancelled' }
   | { status: 'failed'; error: string };
 
-type Product = 'listing_30d' | 'featured_7d' | 'featured_30d' | 'tenant_priority_30d';
+type Product = 'listing_30d' | 'featured_7d' | 'featured_30d' | 'tenant_priority_30d' | 'agreement_share' | 'agreement_full';
 
 /** Runs the whole payment. Resolves when the person closes Checkout, or when the server confirms. */
 export async function payOnline(product: Product, subjectId?: string): Promise<CheckoutResult> {

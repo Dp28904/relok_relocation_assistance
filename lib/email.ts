@@ -297,3 +297,25 @@ export function visitUpdateEmail(opts: {
   }[opts.kind]
   return layout({ to: opts.to, subject: copy[0], lines: [copy[1]], button: { label: copy[2], href: `${siteUrl()}/visits` } })
 }
+
+/** Rent agreements (migration 038): one template for every update, to the other party. */
+export function agreementUpdateEmail(opts: {
+  to: string
+  kind: 'started' | 'terms_changed' | 'accepted' | 'locked' | 'sent' | 'signed' | 'cancelled'
+  personName: string
+  listingTitle: string
+  href: string
+}): Email {
+  const n = opts.personName
+  const t = opts.listingTitle
+  const copy = {
+    started: [`${n} started a rent agreement for ${t}`, `${n} started a rent agreement for "${t}" on Relok. Check the terms, add your permanent address and accept them.`, 'Open the agreement'],
+    terms_changed: [`${n} changed the agreement terms`, `${n} changed the terms of the agreement for "${t}". Please read them again: you need to accept the new version.`, 'Check the terms'],
+    accepted: [`${n} accepted the agreement terms`, `${n} accepted the terms for "${t}". Accept them too and they are locked.`, 'Open the agreement'],
+    locked: [`Agreement terms agreed for ${t}`, `You and ${n} agreed the terms for "${t}". The next step is the agreement fee, then signing online.`, 'Continue'],
+    sent: [`Your agreement for ${t} is ready to sign`, `${n} sent the agreement for "${t}" for signing. Sign it online with your Aadhaar OTP.`, 'Sign the agreement'],
+    signed: [`Agreement signed for ${t}`, `The agreement for "${t}" is signed by both of you. You can download it on Relok. You can now share phone numbers in your Relok chat.`, 'See the agreement'],
+    cancelled: [`Agreement for ${t} cancelled`, `${n} cancelled the agreement for "${t}".`, 'Open Relok'],
+  }[opts.kind]
+  return layout({ to: opts.to, subject: copy[0], lines: [copy[1]], button: { label: copy[2], href: opts.href } })
+}

@@ -138,3 +138,14 @@ describe('workplaces and stays (step 2.3)', async () => {
     expect(stayLength({ min_months: 3, max_months: 6 })).toBe('3 to 6 months');
   });
 });
+
+describe('agreements (step 3.2)', async () => {
+  const { endDate, stepIndex } = await import('@/lib/agreements');
+  it('an 11-month agreement from 1 Jan ends on 30 Nov', () => expect(endDate('2027-01-01', 11)).toBe('2027-11-30'));
+  it('a 1-month agreement from 15 Mar ends on 14 Apr', () => expect(endDate('2027-03-15', 1)).toBe('2027-04-14'));
+  it('steps run draft → signed, cancelled maps to the first', () => {
+    expect(stepIndex('draft')).toBe(0);
+    expect(stepIndex('signed')).toBe(4);
+    expect(stepIndex('cancelled')).toBe(0);
+  });
+});

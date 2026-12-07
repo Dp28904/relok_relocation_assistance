@@ -1,4 +1,4 @@
-import { Building2, Compass, Users, PlusSquare, MessageSquare, UserRound, ShieldCheck, ConciergeBell, MapPinPlus, CalendarDays, type LucideIcon } from 'lucide-react';
+import { Building2, Compass, Users, PlusSquare, MessageSquare, UserRound, ShieldCheck, ConciergeBell, MapPinPlus, CalendarDays, FileSignature, type LucideIcon } from 'lucide-react';
 import type { Feature } from '@/lib/features';
 
 export interface NavItem {
@@ -27,6 +27,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Post a room', href: '/post', icon: PlusSquare, hint: 'Rent, details, photos', hideForOwners: true },
   { label: 'Request a place', href: '/relocate', icon: MapPinPlus, hint: 'We find a home for you', hideForOwners: true, feature: 'relocate' },
   { label: 'Visits', href: '/visits', icon: CalendarDays, hint: 'Booked and requested visits', feature: 'visits' },
+  { label: 'Agreements', href: '/agreements', icon: FileSignature, hint: 'Signed online', feature: 'agreements' },
   { label: 'Messages', href: '/chats', icon: MessageSquare, hint: 'Your conversations' },
   { label: 'Profile', href: '/profile', icon: UserRound, hint: 'Your details and habits' },
   { label: 'Services', href: '/services', icon: ConciergeBell, hint: 'Tiffin, laundry, help nearby', soon: true },

@@ -45,6 +45,140 @@ export type Database = {
           },
         ];
       };
+      agreement_events: {
+        Row: {
+          actor_id: string | null;
+          agreement_id: string;
+          created_at: string;
+          details: Json | null;
+          event: string;
+          id: number;
+        };
+        Insert: {
+          actor_id?: string | null;
+          agreement_id: string;
+          created_at?: string;
+          details?: Json | null;
+          event: string;
+          id?: number;
+        };
+        Update: {
+          actor_id?: string | null;
+          agreement_id?: string;
+          created_at?: string;
+          details?: Json | null;
+          event?: string;
+          id?: number;
+        };
+        Relationships: [];
+      };
+      agreement_parties: {
+        Row: {
+          accepted_at: string | null;
+          accepted_hash: string | null;
+          agreement_id: string;
+          role: string;
+          sign_ref: string | null;
+          signed_at: string | null;
+          user_id: string | null;
+        };
+        Insert: {
+          accepted_at?: string | null;
+          accepted_hash?: string | null;
+          agreement_id: string;
+          role: string;
+          sign_ref?: string | null;
+          signed_at?: string | null;
+          user_id?: string | null;
+        };
+        Update: {
+          accepted_at?: string | null;
+          accepted_hash?: string | null;
+          agreement_id?: string;
+          role?: string;
+          sign_ref?: string | null;
+          signed_at?: string | null;
+          user_id?: string | null;
+        };
+        Relationships: [];
+      };
+      agreements: {
+        Row: {
+          cancelled_at: string | null;
+          cancelled_by: string | null;
+          created_at: string;
+          created_by: string | null;
+          esign_document_id: string | null;
+          esign_provider: string | null;
+          fee_waived_by: string | null;
+          fee_waived_note: string | null;
+          id: string;
+          locked_at: string | null;
+          owner_id: string | null;
+          property_id: string | null;
+          ready_at: string | null;
+          signed_at: string | null;
+          status: string;
+          template_version: string;
+          tenant_id: string | null;
+          terms: Json;
+          terms_hash: string;
+          updated_at: string;
+        };
+        Insert: {
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          esign_document_id?: string | null;
+          esign_provider?: string | null;
+          fee_waived_by?: string | null;
+          fee_waived_note?: string | null;
+          id?: string;
+          locked_at?: string | null;
+          owner_id?: string | null;
+          property_id?: string | null;
+          ready_at?: string | null;
+          signed_at?: string | null;
+          status?: string;
+          template_version?: string;
+          tenant_id?: string | null;
+          terms: Json;
+          terms_hash: string;
+          updated_at?: string;
+        };
+        Update: {
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          esign_document_id?: string | null;
+          esign_provider?: string | null;
+          fee_waived_by?: string | null;
+          fee_waived_note?: string | null;
+          id?: string;
+          locked_at?: string | null;
+          owner_id?: string | null;
+          property_id?: string | null;
+          ready_at?: string | null;
+          signed_at?: string | null;
+          status?: string;
+          template_version?: string;
+          tenant_id?: string | null;
+          terms?: Json;
+          terms_hash?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "agreements_property_id_fkey";
+            columns: ["property_id"];
+            isOneToOne: false;
+            referencedRelation: "properties";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       amenities: {
         Row: {
           category: string | null;
@@ -1511,6 +1645,14 @@ export type Database = {
       feature_on: { Args: { p_name: string }; Returns: boolean };
       chat_contact_filtered: { Args: { p_conversation: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      accept_agreement_terms: { Args: { p_agreement: string; p_hash: string }; Returns: string };
+      admin_waive_agreement_fee: { Args: { p_agreement: string; p_note: string }; Returns: undefined };
+      cancel_agreement: { Args: { p_agreement: string; p_note?: string }; Returns: undefined };
+      create_agreement_order: { Args: { p_agreement: string; p_full: boolean }; Returns: Json };
+      esign_mark_sent: { Args: { p_agreement: string; p_provider: string; p_document: string }; Returns: undefined };
+      esign_record_signature: { Args: { p_document: string; p_role: string; p_sign_ref: string }; Returns: Json };
+      start_agreement: { Args: { p_property: string; p_tenant?: string }; Returns: string };
+      update_agreement_terms: { Args: { p_agreement: string; p_terms: Json }; Returns: string };
       cancel_visit: { Args: { p_visit: string; p_note?: string }; Returns: Json };
       mark_visit: { Args: { p_visit: string; p_outcome: string }; Returns: undefined };
       my_visits: { Args: Record<PropertyKey, never>; Returns: Json[] };

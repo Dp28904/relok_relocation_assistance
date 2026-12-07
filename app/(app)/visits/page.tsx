@@ -10,11 +10,11 @@ export const dynamic = 'force-dynamic';
 /** Visits (MASTER_PLAN.md step 3.1). Hidden until the 'visits' switch is on. */
 export default async function VisitsPage() {
   if (!(await featureOn('visits'))) notFound();
-  const initial = await listMyVisits();
+  const [initial, agreementsOn] = await Promise.all([listMyVisits(), featureOn('agreements')]);
   return (
     <PageContainer width="narrow">
       <PageHeader title="Visits" description="Visits you booked, and requests to see your places. The exact address opens 3 hours before a confirmed in-person visit." />
-      <VisitsView initial={initial} />
+      <VisitsView initial={initial} agreementsOn={agreementsOn} />
     </PageContainer>
   );
 }

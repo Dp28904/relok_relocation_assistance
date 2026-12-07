@@ -12,7 +12,7 @@ import { ValidationError, NotFoundError } from '@/lib/errors'
 import { Id } from '@/lib/validators/common'
 import type { MyOrder } from '@/lib/orders'
 
-const PRODUCT = z.enum(['listing_30d', 'featured_7d', 'featured_30d', 'tenant_priority_30d'])
+const PRODUCT = z.enum(['listing_30d', 'featured_7d', 'featured_30d', 'tenant_priority_30d', 'agreement_share', 'agreement_full'])
 
 export const startCheckout = defineAction(
   {
@@ -24,7 +24,11 @@ export const startCheckout = defineAction(
     if (!razorpayConfigured()) throw new ValidationError('Online payments are not set up yet. Please pay by UPI.')
 
     // The database decides the price, checks the switch and the listing, and reuses an unpaid order.
-    const { data, error } = await db.rpc('create_order', { p_product: product, p_subject: subjectId })
+    // Agreement fees have their own rules (a party, terms locked, not already settled): migration 038.
+    const { data, error } =
+      product === 'agreement_share' || product === 'agreement_full'
+        ? await db.rpc('create_agreement_order', { p_agreement: subjectId ?? '', p_full: product === 'agreement_full' })
+        : await db.rpc('create_order', { p_product: product, p_subject: subjectId })
     if (error) throw error
     const order = data as unknown as { id: string; name: string; amount_paise: number; provider_order_id: string | null }
 
