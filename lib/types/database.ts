@@ -1205,6 +1205,45 @@ export type Database = {
           },
         ];
       };
+      plans: {
+        Row: {
+          active: boolean;
+          audience: string;
+          code: string;
+          is_free: boolean;
+          limits: Json;
+          monthly_paise: number;
+          name: string;
+          perks: string[];
+          sort: number;
+          yearly_paise: number | null;
+        };
+        Insert: {
+          active?: boolean;
+          audience: string;
+          code: string;
+          is_free?: boolean;
+          limits?: Json;
+          monthly_paise: number;
+          name: string;
+          perks?: string[];
+          sort?: number;
+          yearly_paise?: number | null;
+        };
+        Update: {
+          active?: boolean;
+          audience?: string;
+          code?: string;
+          is_free?: boolean;
+          limits?: Json;
+          monthly_paise?: number;
+          name?: string;
+          perks?: string[];
+          sort?: number;
+          yearly_paise?: number | null;
+        };
+        Relationships: [];
+      };
       police_registrations: {
         Row: {
           acknowledged_at: string | null;
@@ -2282,6 +2321,7 @@ export type Database = {
       feature_on: { Args: { p_name: string }; Returns: boolean };
       chat_contact_filtered: { Args: { p_conversation: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      my_plan: { Args: Record<PropertyKey, never>; Returns: Json };
       consent_decide: { Args: { p_token: string; p_code: string; p_decision: string }; Returns: string };
       consent_preview: { Args: { p_token: string }; Returns: Json };
       listing_broker: { Args: { p_property: string }; Returns: Json };
