@@ -3,6 +3,7 @@
 // view (to start its state), so both always agree.
 import { openCity } from '@/lib/cities';
 import { knownArea } from '@/lib/geo';
+import { workplaceByKey } from '@/lib/commute';
 
 export function exploreStart(get: (key: string) => string | null | undefined, home: { city: string; area: string | null }) {
   // Only open cities: a "coming soon" city in the link or on the profile opens Gandhinagar instead.
@@ -11,5 +12,10 @@ export function exploreStart(get: (key: string) => string | null | undefined, ho
   const area: string = knownArea(city, get('area')) ?? (city === home.city ? knownArea(city, home.area) ?? '' : '');
   const mode = get('mode');
   const roomType: '' | 'Private Room' | 'Shared Room' = mode === 'private' ? 'Private Room' : mode === 'shared' ? 'Shared Room' : '';
-  return { city, area, roomType };
+  // Furnished stays and "near my workplace" can come from a link, e.g. /home?stays=1&work=gift-city&within=20.
+  const stays = get('stays') === '1';
+  const workplace = workplaceByKey(get('work'))?.key ?? '';
+  const within = Number(get('within')) || 30;
+  // "Near my workplace" replaces the area ordering, so no area is selected with it.
+  return { city, area: workplace ? '' : area, roomType, stays, workplace, within };
 }

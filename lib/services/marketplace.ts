@@ -9,6 +9,7 @@ import { FavoritesRepository } from '@/lib/repositories/favorites.repository'
 import { toPage } from '@/lib/repositories/base'
 import { toRoomListing, toRoommateCard } from '@/lib/mappers'
 import { knownArea, rankByArea } from '@/lib/geo'
+import { areasWithin, workplaceByKey } from '@/lib/commute'
 import type { Page, RoomListing, RoommateCard } from '@/types'
 
 /** How many recent city-wide rows are ranked when an area is chosen (the area's own rows are fetched separately). */
@@ -32,11 +33,36 @@ const featuredFirst = <T extends { featured?: boolean }>(a: T, b: T) => Number(!
 export async function findListingCards(
   db: Db,
   viewerId: string,
-  filters: ListingFilters & { area?: string | null },
+  filters: ListingFilters & { area?: string | null; workplace?: string | null; within?: number | null },
   limit: number,
   offset = 0
 ): Promise<Page<RoomListing & Ranked>> {
-  const { area: wanted, ...listingFilters } = filters
+  const { area: wanted, workplace: workplaceKey, within, ...listingFilters } = filters
+
+  // "Near my workplace": only areas within the time limit (worked out from area centres, never addresses),
+  // featured first, then nearest. Replaces the area ordering.
+  const workplace = workplaceByKey(workplaceKey)
+  if (workplace && listingFilters.city) {
+    const near = areasWithin(listingFilters.city, workplace, within ?? 30)
+    const minutes = new Map(near.map((a) => [a.area, a.minutes]))
+    const repo = new PropertiesRepository(db)
+    const [rows, savedIds] = await Promise.all([
+      repo.findActive({ ...listingFilters, localities: near.map((a) => a.area) }, limit, offset),
+      new FavoritesRepository(db).listPropertyIds(viewerId),
+    ])
+    const saved = new Set(savedIds)
+    const { items, hasMore } = toPage(rows, limit)
+    return {
+      items: items
+        .map((row) => ({
+          ...toRoomListing(row),
+          isSaved: saved.has(row.id),
+          commute: row.locality && minutes.has(row.locality) ? { minutes: minutes.get(row.locality)!, to: workplace.name } : undefined,
+        }))
+        .sort((a, b) => featuredFirst(a, b) || (a.commute?.minutes ?? 999) - (b.commute?.minutes ?? 999)),
+      hasMore,
+    }
+  }
   const area = listingFilters.city ? knownArea(listingFilters.city, wanted) : null
   const repo = new PropertiesRepository(db)
 

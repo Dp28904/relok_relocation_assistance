@@ -14,6 +14,8 @@ import { Badge } from '@/components/ui/Badge';
 import { RoomActions } from '@/features/marketplace/components/RoomActions';
 import { RoomGallery } from '@/features/marketplace/components/RoomGallery';
 import { kindName, placeFacts, POSTED_BY, SERVICES } from '@/lib/listing-options';
+import { HOUSEKEEPING, STAY_INCLUDES, stayLength } from '@/lib/stays';
+import { minutesFromArea, WORKPLACES } from '@/lib/commute';
 
 export const dynamic = 'force-dynamic';
 
@@ -77,6 +79,14 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
   const postedByLabel = POSTED_BY.find((o) => o.key === postedBy)?.label;
   const services = SERVICES.filter((o) => room.details?.services?.includes(o.key));
   const tenantPosted = postedBy === 'tenant';
+  const stay = one(room.stay_terms);
+  // The three nearest workplaces, from the area (never the address).
+  const commutes = room.locality
+    ? WORKPLACES.map((w) => ({ name: w.name, minutes: minutesFromArea(room.city, room.locality, w) }))
+        .filter((c): c is { name: string; minutes: number } => c.minutes !== null && c.minutes <= 60)
+        .sort((a, b) => a.minutes - b.minutes)
+        .slice(0, 3)
+    : [];
 
   const facts = [
     ['Monthly rent', rupees(room.monthly_rent)],
@@ -169,6 +179,41 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
               ))}
             </dl>
           </section>
+
+          {stay && (
+            <section aria-labelledby="stay" className="rounded-xl border border-brand/20 bg-brand-soft/40 p-4">
+              <h2 id="stay" className="text-base font-semibold text-ink">Furnished monthly stay</h2>
+              <p className="mt-1 text-sm text-body">
+                {rupees(stay.monthly_price)} a month, all-inclusive · {stayLength(stay)} · {stay.furnished_level === 'full' ? 'fully furnished' : 'semi-furnished'}
+              </p>
+              <ul className="mt-3 flex flex-wrap gap-1.5 text-xs">
+                {stay.includes.filter((k) => !(k === 'housekeeping' && stay.housekeeping !== 'none')).map((k) => (
+                  <li key={k} className="rounded-md bg-white px-2 py-1 text-ink ring-1 ring-line">Includes {STAY_INCLUDES.find((i) => i.key === k)?.label.toLowerCase() ?? k}</li>
+                ))}
+                {stay.wifi_mbps && <li className="rounded-md bg-white px-2 py-1 text-ink ring-1 ring-line">Wi-Fi {stay.wifi_mbps} Mbps</li>}
+                {stay.power_backup && <li className="rounded-md bg-white px-2 py-1 text-ink ring-1 ring-line">Power backup</li>}
+                {stay.housekeeping !== 'none' && <li className="rounded-md bg-white px-2 py-1 text-ink ring-1 ring-line">Housekeeping {HOUSEKEEPING.find((h) => h.key === stay.housekeeping)?.label.toLowerCase()}</li>}
+                {stay.kitchen && <li className="rounded-md bg-white px-2 py-1 text-ink ring-1 ring-line">Kitchen</li>}
+                {stay.gst_invoice && <li className="rounded-md bg-white px-2 py-1 text-ink ring-1 ring-line">GST invoice for your company</li>}
+                {stay.foreign_guests_ok && <li className="rounded-md bg-white px-2 py-1 text-ink ring-1 ring-line">Foreign guests welcome</li>}
+              </ul>
+            </section>
+          )}
+
+          {commutes.length > 0 && (
+            <section aria-labelledby="commute">
+              <h2 id="commute" className="text-base font-semibold text-ink">Getting to work</h2>
+              <ul className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
+                {commutes.map((c) => (
+                  <li key={c.name} className="rounded-lg border border-line bg-white p-3">
+                    <span className="block text-ink">About {c.minutes} min</span>
+                    <span className="block text-xs text-muted">to {c.name}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5 text-xs text-faint">Rough driving times from the centre of {room.locality}, not from the exact address.</p>
+            </section>
+          )}
 
           {placeFacts(room.details, room.gender_preference).filter(([l]) => l !== 'Type').length > 0 && (
             <section aria-labelledby="place">

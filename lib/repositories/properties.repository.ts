@@ -10,6 +10,7 @@ type Tables = Database['public']['Tables']
 export const CARD_SELECT = `
   id, owner_id, title, description, monthly_rent, property_type, locality, city, created_at,
   gender_preference, details, featured_until,
+  stay_terms(monthly_price, min_months, max_months, housekeeping, includes, furnished_level),
   property_images(url, display_order),
   property_amenities(amenities(name)),
   owner:profiles!properties_owner_profile_fkey(full_name, avatar_url, created_at)
@@ -29,6 +30,7 @@ export const PROPERTY_COLUMNS = `
 /** Everything for a listing detail page, in one query. */
 const DETAIL_SELECT = `
   ${PROPERTY_COLUMNS},
+  stay_terms(furnished_level, monthly_price, includes, wifi_mbps, power_backup, housekeeping, kitchen, min_months, max_months, gst_invoice, foreign_guests_ok),
   property_images(id, url, display_order, is_primary, category),
   property_amenities(amenities(name)),
   owner:profiles!properties_owner_profile_fkey(full_name, avatar_url, created_at),
@@ -44,6 +46,10 @@ export interface ListingFilters {
   propertyType?: Database['public']['Enums']['property_type']
   /** Any of these kinds (a "shared room" is PG, Hostel or Co-Living). */
   propertyTypes?: Database['public']['Enums']['property_type'][]
+  /** Any of these areas (exact names), e.g. the areas within 20 minutes of a workplace. */
+  localities?: string[]
+  /** Only listings offered as a furnished monthly stay (migration 036). */
+  stays?: boolean
   /** Words in the title, area or description (the exact address is private, so it is not searched). */
   search?: string
 }
@@ -55,7 +61,8 @@ export class PropertiesRepository extends BaseRepository {
   async findActive(filters: ListingFilters, limit: number, offset = 0): Promise<ListingCardRow[]> {
     let query = this.db
       .from('properties')
-      .select(CARD_SELECT)
+      // Furnished stays only: the stay terms become an inner join, so listings without them drop out in the database.
+      .select(filters.stays ? CARD_SELECT.replace('stay_terms(', 'stay_terms!inner(') : CARD_SELECT)
       .eq('status', 'active')
       // Featured listings first (migration 035), then newest. A date that has just passed sorts high until
       // the daily job clears it; the app re-sorts on "currently featured", so it never shows a badge.
@@ -67,6 +74,7 @@ export class PropertiesRepository extends BaseRepository {
       .limit(1, { referencedTable: 'property_images' })
 
     if (filters.city) query = query.eq('city', filters.city)
+    if (filters.localities) query = query.in('locality', filters.localities.length ? filters.localities : ['-'])
     if (filters.locality) query = query.ilike('locality', `%${filters.locality.replace(/[\\%_]/g, '\\$&')}%`)
     if (filters.minRent != null) query = query.gte('monthly_rent', filters.minRent)
     if (filters.maxRent != null) query = query.lte('monthly_rent', filters.maxRent)

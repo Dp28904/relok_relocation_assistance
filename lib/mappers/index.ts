@@ -97,6 +97,10 @@ export function toRoomListing(
     rent: property.monthly_rent,
     location: property.locality || property.city,
     featured: !!property.featured_until && new Date(property.featured_until).getTime() > Date.now(),
+    stay: (() => {
+      const t = 'stay_terms' in property ? one((property as ListingCardRow).stay_terms) : null
+      return t ? { monthlyPrice: t.monthly_price, minMonths: t.min_months, maxMonths: t.max_months, housekeeping: t.housekeeping, includes: t.includes } : undefined
+    })(),
     city: property.city,
     sharingType:
       property.property_type === 'PG' || property.property_type === 'Hostel' || property.property_type === 'Co-Living'

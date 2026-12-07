@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Heart, MapPin, Sparkles } from 'lucide-react';
+import { Briefcase, Heart, MapPin, Sofa, Sparkles } from 'lucide-react';
 import type { RoomListing } from '@/types';
 import { setListingSaved } from '@/actions/property.actions';
 import { Avatar } from '@/components/ui/Avatar';
@@ -59,6 +59,18 @@ export function ListingCard({ room }: { room: RoomListing }) {
             <MapPin className="size-3.5 shrink-0" aria-hidden />
             {room.location}, {room.city}
           </p>
+          {room.commute && (
+            <p className="flex items-center gap-1 truncate text-sm text-body">
+              <Briefcase className="size-3.5 shrink-0 text-muted" aria-hidden />
+              About {room.commute.minutes} min to {room.commute.to}
+            </p>
+          )}
+          {room.stay && (
+            <p className="flex items-center gap-1 truncate text-sm text-body">
+              <Sofa className="size-3.5 shrink-0 text-muted" aria-hidden />
+              Furnished stay · {rupees(room.stay.monthlyPrice)}/mo all-in
+            </p>
+          )}
 
           <div className="flex flex-wrap gap-1.5 pt-1">
             <span className="rounded-md bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand-ink">

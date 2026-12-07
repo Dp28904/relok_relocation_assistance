@@ -225,7 +225,7 @@ Each phase follows the same loop, described in §4: build behind a switch, test 
 |---|---|---|
 | 2.1 | Migrations 032–033: products, orders, entitlements; Razorpay checkout and webhook; GST invoices; `/billing`; ₹49 listings moved onto entitlements. Needs the CSP and `Permissions-Policy` changes in `next.config.ts` | 8–10 days |
 | 2.2 | Featured listings (migration 035): ₹99 / 7 days, ₹299 / 30 days; `featured_until` kept by a trigger from entitlements; Explore sorts featured first (also inside each area group) with a badge; Boost in My places; admins can feature free (launch offers); daily job clears ended periods | 2–3 days |
-| 2.3 | Migration 034: stay terms in the post flow; seeded workplaces; the commute job; Explore filters for "Furnished stay" and "Near my workplace" | 4 days |
+| 2.3 | Migration 036 `stay_terms` (owner-only writes behind the `stays` switch, monthly stays of 1+ months only); stay section on the edit page; workplaces and travel times computed in `lib/commute.ts` from area centres (no job, no addresses); Explore filters "Furnished monthly stays" and "Near my workplace" with a time limit; stay terms and "Getting to work" on the listing page | 4 days |
 
 **Exit:** money comes in through the gateway with automatic unlocks, and furnished stays are searchable by workplace.
 

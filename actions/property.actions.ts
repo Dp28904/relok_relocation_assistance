@@ -7,6 +7,8 @@ import { FavoritesRepository } from '@/lib/repositories/favorites.repository'
 import { Id, StorageUrl } from '@/lib/validators/common'
 import { PropertySchema } from '@/lib/validators/schemas'
 import { STORAGE_BUCKETS } from '@/lib/constants'
+import { STAY_INCLUDE_KEYS } from '@/lib/stays'
+import { ForbiddenError } from '@/lib/errors'
 
 // Any valid date is fine: "available from 1 Jan" stays correct after that day passes.
 const ListingInput = PropertySchema
@@ -167,5 +169,64 @@ export const setListingSaved = defineAction(
     if (saved) await repo.add(user.id, id)
     else await repo.remove(user.id, id)
     return null
+  }
+)
+
+// ---------------------------------------------------------------------------
+// Furnished monthly stays (migration 036). Row Level Security lets only the listing's owner write, and only while
+// the 'stays' switch is on.
+// ---------------------------------------------------------------------------
+
+const StayTermsInput = z
+  .object({
+    propertyId: Id,
+    furnishedLevel: z.enum(['full', 'semi']),
+    monthlyPrice: z.number({ message: 'Enter the monthly price' }).int().min(1000, 'At least ₹1,000 a month').max(1_000_000),
+    includes: z.array(z.enum(STAY_INCLUDE_KEYS)).max(STAY_INCLUDE_KEYS.length).default([]),
+    wifiMbps: z.number().int().min(1).max(10_000).nullish(),
+    powerBackup: z.boolean(),
+    housekeeping: z.enum(['none', 'weekly', 'twice_weekly', 'daily']),
+    kitchen: z.boolean(),
+    minMonths: z.number().int().min(1, 'Stays are at least one month').max(11),
+    maxMonths: z.number().int().min(1).max(36).nullish(),
+    gstInvoice: z.boolean(),
+    foreignGuestsOk: z.boolean(),
+  })
+  .refine((v) => !v.maxMonths || v.maxMonths >= v.minMonths, { message: 'The longest stay cannot be shorter than the shortest', path: ['maxMonths'] })
+
+export const saveStayTerms = defineAction(
+  { name: 'saveStayTerms', input: StayTermsInput },
+  async (t, { db }) => {
+    const { error } = await db.from('stay_terms').upsert(
+      {
+        property_id: t.propertyId,
+        furnished_level: t.furnishedLevel,
+        monthly_price: t.monthlyPrice,
+        includes: t.includes,
+        wifi_mbps: t.wifiMbps ?? null,
+        power_backup: t.powerBackup,
+        housekeeping: t.housekeeping,
+        kitchen: t.kitchen,
+        min_months: t.minMonths,
+        max_months: t.maxMonths ?? null,
+        gst_invoice: t.gstInvoice,
+        foreign_guests_ok: t.foreignGuestsOk,
+      },
+      { onConflict: 'property_id' }
+    )
+    if (error) {
+      if (error.code === '42501') throw new ForbiddenError('Furnished stays are not open yet, or this is not your listing.')
+      throw error
+    }
+    return { saved: true }
+  }
+)
+
+export const removeStayTerms = defineAction(
+  { name: 'removeStayTerms', input: z.object({ propertyId: Id }) },
+  async ({ propertyId }, { db }) => {
+    const { error } = await db.from('stay_terms').delete().eq('property_id', propertyId)
+    if (error) throw error
+    return { removed: true }
   }
 )

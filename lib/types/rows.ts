@@ -18,6 +18,16 @@ export interface OwnerSummary {
   created_at: string | null
 }
 
+/** The stay terms a card shows (migration 036). */
+export interface StayCardTerms {
+  monthly_price: number
+  min_months: number
+  max_months: number | null
+  housekeeping: string
+  includes: string[]
+  furnished_level: string
+}
+
 /** One listing as shown on a card (see CARD_SELECT). Only the cover photo is fetched. */
 export type ListingCardRow = Pick<
   Property,
@@ -26,6 +36,8 @@ export type ListingCardRow = Pick<
 > & {
   /** End of the featured period (migration 035), or null. */
   featured_until?: string | null
+  /** Set when the listing is offered as a furnished monthly stay (migration 036). */
+  stay_terms?: Embedded<StayCardTerms>
 } & {
   details: ListingDetails | null
   status?: Property['status']
@@ -49,6 +61,8 @@ export type ListingDetailRow = Omit<Property, 'details' | 'address' | 'latitude'
   owner: Embedded<OwnerSummary>
   /** Only the viewer's own save, if any: Row Level Security hides everyone else's. */
   favorites: { id: string }[] | null
+  /** Set when the listing is offered as a furnished monthly stay (migration 036). */
+  stay_terms?: Embedded<import('@/lib/stays').StayTerms>
 }
 
 export interface PreferenceSummary {

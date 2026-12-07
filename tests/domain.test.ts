@@ -113,3 +113,28 @@ describe('featured listings (step 2.2)', () => {
     expect(toRoomListing({ ...base, featured_until: null }).featured).toBe(false);
   });
 });
+
+describe('workplaces and stays (step 2.3)', async () => {
+  const { estimateMinutes, minutesFromArea, areasWithin, workplaceByKey } = await import('@/lib/commute');
+  const { stayLength } = await import('@/lib/stays');
+  const gift = workplaceByKey('gift-city')!;
+  it('rounds up to 5 minutes, at least 5', () => {
+    expect(estimateMinutes(0)).toBe(5);
+    expect(estimateMinutes(10)).toBe(35);
+  });
+  it('GIFT City is closer from GIFT City than from Sector 30', () => {
+    expect(minutesFromArea('Gandhinagar', 'GIFT City', gift)).toBe(5);
+    expect(minutesFromArea('Gandhinagar', 'Sector 30', gift)!).toBeGreaterThan(15);
+  });
+  it('an unknown area gives no estimate', () => expect(minutesFromArea('Gandhinagar', 'Atlantis', gift)).toBeNull());
+  it('areas within 15 minutes of GIFT City are nearest first and include Raysan', () => {
+    const near = areasWithin('Gandhinagar', gift, 15);
+    expect(near[0].area).toBe('GIFT City');
+    expect(near.map((a) => a.area)).toContain('Raysan');
+    expect(near.every((a, i) => i === 0 || a.minutes >= near[i - 1].minutes)).toBe(true);
+  });
+  it('describes the stay length', () => {
+    expect(stayLength({ min_months: 1, max_months: null })).toBe('1 month minimum');
+    expect(stayLength({ min_months: 3, max_months: 6 })).toBe('3 to 6 months');
+  });
+});

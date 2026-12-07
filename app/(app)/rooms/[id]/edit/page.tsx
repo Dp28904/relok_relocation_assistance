@@ -6,6 +6,9 @@ import { PropertiesRepository } from '@/lib/repositories/properties.repository';
 import { Id } from '@/lib/validators/common';
 import { PageContainer, PageHeader } from '@/components/layout/PageContainer';
 import { EditListingForm } from '@/features/post/components/EditListingForm';
+import { StayTermsForm } from '@/features/post/components/StayTermsForm';
+import { featureOn } from '@/lib/features';
+import { one } from '@/lib/mappers';
 
 export const metadata = { title: 'Edit listing · Relok' };
 export const dynamic = 'force-dynamic';
@@ -17,10 +20,11 @@ export default async function EditRoomPage({ params }: { params: Promise<{ id: s
 
   // The id comes from the verified token, so the listing query starts at once.
   const repo = createClient().then((db) => new PropertiesRepository(db));
-  const [viewerId, room, location] = await Promise.all([
+  const [viewerId, room, location, staysOpen] = await Promise.all([
     getViewerId(),
     repo.then((r) => r.findById(id)).catch(() => null),
     repo.then((r) => r.location(id)).catch(() => null), // answers the owner only (migration 029)
+    featureOn('stays'),
   ]);
   if (!viewerId || !room || room.owner_id !== viewerId || room.status === 'deleted') notFound();
 
@@ -47,6 +51,11 @@ export default async function EditRoomPage({ params }: { params: Promise<{ id: s
         }}
         photos={photos}
       />
+      {staysOpen && (
+        <div className="mt-6">
+          <StayTermsForm propertyId={room.id} initial={one(room.stay_terms) ?? null} rent={room.monthly_rent} />
+        </div>
+      )}
     </PageContainer>
   );
 }

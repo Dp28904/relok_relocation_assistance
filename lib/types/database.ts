@@ -1219,6 +1219,62 @@ export type Database = {
           },
         ];
       };
+      stay_terms: {
+        Row: {
+          foreign_guests_ok: boolean;
+          furnished_level: string;
+          gst_invoice: boolean;
+          housekeeping: string;
+          includes: string[];
+          kitchen: boolean;
+          max_months: number | null;
+          min_months: number;
+          monthly_price: number;
+          power_backup: boolean;
+          property_id: string;
+          updated_at: string;
+          wifi_mbps: number | null;
+        };
+        Insert: {
+          foreign_guests_ok?: boolean;
+          furnished_level?: string;
+          gst_invoice?: boolean;
+          housekeeping?: string;
+          includes?: string[];
+          kitchen?: boolean;
+          max_months?: number | null;
+          min_months?: number;
+          monthly_price: number;
+          power_backup?: boolean;
+          property_id: string;
+          updated_at?: string;
+          wifi_mbps?: number | null;
+        };
+        Update: {
+          foreign_guests_ok?: boolean;
+          furnished_level?: string;
+          gst_invoice?: boolean;
+          housekeeping?: string;
+          includes?: string[];
+          kitchen?: boolean;
+          max_months?: number | null;
+          min_months?: number;
+          monthly_price?: number;
+          power_backup?: boolean;
+          property_id?: string;
+          updated_at?: string;
+          wifi_mbps?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "stay_terms_property_id_fkey";
+            columns: ["property_id"];
+            isOneToOne: true;
+            referencedRelation: "properties";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       user_preferences: {
         Row: {
           age_range_max: number | null;

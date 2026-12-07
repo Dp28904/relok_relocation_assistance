@@ -38,19 +38,24 @@ export const getMarketplaceData = defineAction(
       q: z.string().trim().max(60).optional(),
       roomType: z.enum(['Private Room', 'Shared Room', 'Entire Flat']).optional(),
       maxRent: z.number().int().min(1).max(10_000_000).optional(),
+      /** Only furnished monthly stays (migration 036). */
+      stays: z.boolean().optional(),
+      /** "Near my workplace": a key from lib/commute.ts and a time limit in minutes. */
+      workplace: z.string().max(30).optional(),
+      within: z.number().int().min(5).max(120).optional(),
       limit: z.number().int().min(EXPLORE_PAGE).max(EXPLORE_MAX).default(EXPLORE_PAGE),
     }),
     // Scraping guard that adds no latency: counted in parallel with the queries.
     rateLimit: (_i, { user }) => [{ key: `read:explore:${user!.id}`, max: 60, windowSeconds: 60 }],
     rateLimitMode: 'alongside',
   },
-  async ({ city, area, q, roomType, maxRent, limit }, { db, user }) => {
+  async ({ city, area, q, roomType, maxRent, stays, workplace, within, limit }, { db, user }) => {
     // With an area chosen: that area first, then nearby areas, then the rest of the city (lib/geo.ts).
     const [rooms, roommates] = await Promise.all([
       findListingCards(
         db,
         user.id,
-        { city, area, search: q, maxRent, propertyTypes: roomType ? ROOM_KINDS[roomType] : undefined },
+        { city, area, search: q, maxRent, stays, workplace, within, propertyTypes: roomType ? ROOM_KINDS[roomType] : undefined },
         limit
       ),
       findRoommateCards(db, user.id, { city, area, search: q }, limit),

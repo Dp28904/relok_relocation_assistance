@@ -95,6 +95,10 @@ export interface RoomListing {
   isSaved?: boolean;
   /** Boosted by the owner and currently featured (migration 035): shown first, with a badge. */
   featured?: boolean;
+  /** Offered as a furnished monthly stay (migration 036). */
+  stay?: { monthlyPrice: number; minMonths: number; maxMonths: number | null; housekeeping: string; includes: string[] };
+  /** With "Near my workplace": about how many minutes from the listing's area. */
+  commute?: { minutes: number; to: string };
   /** "2 BHK flat", "Girls PG", "Triple sharing"… from listing details. */
   kindName?: string;
   /** Up to three highlights, e.g. "Attached bathroom", "Meals included". */
