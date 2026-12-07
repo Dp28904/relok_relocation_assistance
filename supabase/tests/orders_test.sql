@@ -159,3 +159,17 @@ SELECT pg_temp.check('expire_stale_orders closes unpaid orders older than a day'
 
 SELECT set_config('request.jwt.claim.sub', '', false);
 DELETE FROM private.app_settings WHERE key IN ('features', 'billing');
+
+-- ---------------------------------------------------------------- migration 044: large prices
+SELECT pg_temp.check('GST on a large price does not overflow (Rs 1,50,000 at 18% = Rs 22,881.36)', private.gst_part(15000000, 1800) = 2288136);
+UPDATE products SET price_paise = 15000000, active = true WHERE code = 'spotlight_30d';
+INSERT INTO private.app_settings VALUES ('features', '{"billing_gateway": true}') ON CONFLICT (key) DO UPDATE SET value = excluded.value;
+SELECT pg_temp.as_user(:G);
+SET ROLE authenticated;
+SELECT (public.create_order('spotlight_30d', :'g1') ->> 'amount_paise')::int AS big \gset
+RESET ROLE;
+SELECT pg_temp.check('an order for a Rs 1,50,000 product is created with the right GST', :big = 15000000
+  AND (SELECT gst_paise = 2288136 FROM orders WHERE product_code = 'spotlight_30d' ORDER BY created_at DESC LIMIT 1));
+UPDATE products SET price_paise = 99900, active = false WHERE code = 'spotlight_30d';
+DELETE FROM private.app_settings WHERE key = 'features';
+SELECT set_config('request.jwt.claim.sub', '', false);

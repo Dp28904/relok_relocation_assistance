@@ -34,10 +34,11 @@ export interface PlacePayment {
   note: string | null
 }
 
-/** "₹49" or "₹49.50". */
+/** "₹49", "₹49.50", "₹65,500", "₹1,50,000" (Indian grouping). */
 export function formatRupees(paise: number): string {
   const rupees = paise / 100
-  return `₹${Number.isInteger(rupees) ? rupees : rupees.toFixed(2)}`
+  const whole = Number.isInteger(rupees)
+  return `₹${rupees.toLocaleString('en-IN', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 })}`
 }
 
 /** The number a UPI app shows after paying: 12 digits. Spaces typed in are ignored. */

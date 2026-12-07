@@ -156,3 +156,13 @@ describe('company invoice GST (step 4.4)', async () => {
   it('a Maharashtra company (27…) pays IGST', () => expect(gstForBuyer(900000, '27AAACB1234B1Z5')).toEqual({ kind: 'inter', cgst: 0, sgst: 0, igst: 900000 }));
   it('no GSTIN: treated as Gujarat', () => expect(gstForBuyer(100, null).kind).toBe('intra'));
 });
+
+describe('formatRupees', async () => {
+  const { formatRupees } = await import('@/lib/billing');
+  it('groups the Indian way and keeps paise only when there are any', () => {
+    expect(formatRupees(4900)).toBe('₹49');
+    expect(formatRupees(4950)).toBe('₹49.50');
+    expect(formatRupees(6550000)).toBe('₹65,500');
+    expect(formatRupees(15000000)).toBe('₹1,50,000');
+  });
+});
