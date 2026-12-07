@@ -12,7 +12,8 @@ await suite('Public visitor', async (t) => {
     const x = await text(page);
     t.ok(/Gandhinagar/.test(x), 'mentions Gandhinagar');
     t.ok(/Sign in|Log in/i.test(x) && /Sign up|Get started|Create/i.test(x), 'has sign in and sign up');
-    t.ok(!/lorem|undefined|NaN|\[object/i.test(x), 'no placeholder or broken text');
+    // Case-sensitive NaN and whole words: "Sanand" (a place name) must not count as broken text.
+    t.ok(!/\blorem\b|\bundefined\b|\bNaN\b|\[object/i.test(x.replace(/[A-Za-z]*nan[a-z]*/g, (w) => (w === 'NaN' ? w : ''))) && !/\bNaN\b/.test(x), 'no placeholder or broken text');
   }, [page]);
 
   await t.test('every public page loads with a heading and no error', async () => {
