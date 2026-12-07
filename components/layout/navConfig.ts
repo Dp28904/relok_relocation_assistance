@@ -1,4 +1,4 @@
-import { Building2, Compass, Users, PlusSquare, MessageSquare, UserRound, ShieldCheck, ConciergeBell, MapPinPlus, type LucideIcon } from 'lucide-react';
+import { Building2, Compass, Users, PlusSquare, MessageSquare, UserRound, ShieldCheck, ConciergeBell, MapPinPlus, CalendarDays, type LucideIcon } from 'lucide-react';
 import type { Feature } from '@/lib/features';
 
 export interface NavItem {
@@ -26,6 +26,7 @@ export const NAV_ITEMS: NavItem[] = [
   // Owners add places from My places ("Add a place"), so this entry is for tenants.
   { label: 'Post a room', href: '/post', icon: PlusSquare, hint: 'Rent, details, photos', hideForOwners: true },
   { label: 'Request a place', href: '/relocate', icon: MapPinPlus, hint: 'We find a home for you', hideForOwners: true, feature: 'relocate' },
+  { label: 'Visits', href: '/visits', icon: CalendarDays, hint: 'Booked and requested visits', feature: 'visits' },
   { label: 'Messages', href: '/chats', icon: MessageSquare, hint: 'Your conversations' },
   { label: 'Profile', href: '/profile', icon: UserRound, hint: 'Your details and habits' },
   { label: 'Services', href: '/services', icon: ConciergeBell, hint: 'Tiffin, laundry, help nearby', soon: true },

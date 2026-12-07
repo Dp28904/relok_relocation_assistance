@@ -16,6 +16,8 @@ import { RoomGallery } from '@/features/marketplace/components/RoomGallery';
 import { kindName, placeFacts, POSTED_BY, SERVICES } from '@/lib/listing-options';
 import { HOUSEKEEPING, STAY_INCLUDES, stayLength } from '@/lib/stays';
 import { minutesFromArea, WORKPLACES } from '@/lib/commute';
+import { featureOn } from '@/lib/features';
+import { BookVisitButton } from '@/features/visits/BookVisitButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,6 +67,7 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
   const data = await loadRoom((await params).id);
   if (!data) notFound();
   const { room, saved, viewerId, residents, address } = data;
+  const [visitsOpen, viewer] = await Promise.all([featureOn('visits'), getViewer()]);
 
   const owner = one(room.owner);
   const gallery: { url: string; category: string | null }[] = [...(room.property_images ?? [])]
@@ -154,7 +157,7 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
             <h2 id="facts" className="text-base font-semibold text-ink">Key details</h2>
             {address ? (
               <p className="mt-3 rounded-lg border border-line bg-white p-3.5 text-sm">
-                <span className="block text-xs text-muted">{isOwner ? 'Address (only you and Relok staff can see it)' : 'Address (staff view)'}</span>
+                <span className="block text-xs text-muted">{isOwner ? 'Address (only you and Relok staff can see it)' : viewer?.isStaff ? 'Address (staff view)' : 'Address, shared for your confirmed visit'}</span>
                 <span className="mt-1 block whitespace-pre-line break-words font-medium text-ink">{address}</span>
               </p>
             ) : (
@@ -165,7 +168,7 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
                     {room.locality ? `${room.locality}, ` : ''}{room.city}
                   </span>
                   <span className="mt-0.5 block text-xs text-muted">
-                    The exact address is kept private to protect the owner. Message {ownerName} to arrange a visit.
+                    The exact address is kept private to protect the owner. {visitsOpen ? 'It opens here 3 hours before a confirmed visit.' : `Message ${ownerName} to arrange a visit.`}
                   </span>
                 </span>
               </p>
@@ -354,6 +357,7 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
               initiallySaved={saved}
               isOwner={isOwner}
             />
+            {!isOwner && visitsOpen && <div className="mt-2"><BookVisitButton listingId={room.id} ownerFirstName={ownerName.split(' ')[0]} /></div>}
           </div>
 
           <p className="mt-4 flex gap-2 rounded-xl border border-line bg-white p-4 text-xs text-muted">

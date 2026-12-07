@@ -280,3 +280,20 @@ export function newRelocationLeadEmail(opts: {
     html: `<p>${lines.map(escapeHtml).join('<br>')}</p><p><a href="${url}">Open Admin → Leads</a></p><p style="color:#666">Contact details are in the admin area, not in this email.</p>`,
   }
 }
+
+/** Visits (migration 037): one template for every update, to the other person. No address or phone in the email. */
+export function visitUpdateEmail(opts: {
+  to: string
+  kind: 'requested' | 'confirmed' | 'declined' | 'cancelled'
+  personName: string
+  listingTitle: string
+  when?: string | null
+}): Email {
+  const copy = {
+    requested: [`${opts.personName} wants to visit ${opts.listingTitle}`, `${opts.personName} asked to visit "${opts.listingTitle}" and suggested some times. Pick one that works for you, or decline.`, 'Choose a time'],
+    confirmed: [`Your visit to ${opts.listingTitle} is confirmed`, `${opts.personName} confirmed your visit${opts.when ? ` on ${opts.when}` : ''}. The exact address opens in Relok 3 hours before the visit.`, 'See the visit'],
+    declined: [`${opts.personName} could not do your visit`, `${opts.personName} declined the visit to "${opts.listingTitle}". You can message them on Relok to find another time, or look at other places.`, 'Open Relok'],
+    cancelled: [`Visit to ${opts.listingTitle} cancelled`, `${opts.personName} cancelled the visit to "${opts.listingTitle}".`, 'Open Relok'],
+  }[opts.kind]
+  return layout({ to: opts.to, subject: copy[0], lines: [copy[1]], button: { label: copy[2], href: `${siteUrl()}/visits` } })
+}

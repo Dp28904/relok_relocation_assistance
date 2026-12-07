@@ -1387,6 +1387,65 @@ export type Database = {
         };
         Relationships: [];
       };
+      visits: {
+        Row: {
+          cancelled_by: string | null;
+          created_at: string;
+          host_id: string;
+          host_note: string | null;
+          id: string;
+          kind: string;
+          property_id: string;
+          proposed_times: string[];
+          starts_at: string | null;
+          status: string;
+          tenant_id: string;
+          tenant_note: string | null;
+          updated_at: string;
+          video_link: string | null;
+        };
+        Insert: {
+          cancelled_by?: string | null;
+          created_at?: string;
+          host_id: string;
+          host_note?: string | null;
+          id?: string;
+          kind: string;
+          property_id: string;
+          proposed_times: string[];
+          starts_at?: string | null;
+          status?: string;
+          tenant_id: string;
+          tenant_note?: string | null;
+          updated_at?: string;
+          video_link?: string | null;
+        };
+        Update: {
+          cancelled_by?: string | null;
+          created_at?: string;
+          host_id?: string;
+          host_note?: string | null;
+          id?: string;
+          kind?: string;
+          property_id?: string;
+          proposed_times?: string[];
+          starts_at?: string | null;
+          status?: string;
+          tenant_id?: string;
+          tenant_note?: string | null;
+          updated_at?: string;
+          video_link?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "visits_property_id_fkey";
+            columns: ["property_id"];
+            isOneToOne: false;
+            referencedRelation: "properties";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -1452,6 +1511,11 @@ export type Database = {
       feature_on: { Args: { p_name: string }; Returns: boolean };
       chat_contact_filtered: { Args: { p_conversation: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      cancel_visit: { Args: { p_visit: string; p_note?: string }; Returns: Json };
+      mark_visit: { Args: { p_visit: string; p_outcome: string }; Returns: undefined };
+      my_visits: { Args: Record<PropertyKey, never>; Returns: Json[] };
+      request_visit: { Args: { p_property: string; p_kind: string; p_times: string[]; p_note?: string }; Returns: Json };
+      respond_visit: { Args: { p_visit: string; p_confirm: boolean; p_time?: string; p_note?: string; p_video_link?: string }; Returns: Json };
       clear_expired_featured: { Args: Record<PropertyKey, never>; Returns: number };
       admin_list_orders: { Args: { p_view?: string; p_search?: string; p_limit?: number; p_offset?: number }; Returns: Json[] };
       admin_mark_order_refunded: { Args: { p_order: string; p_note: string }; Returns: Json };
