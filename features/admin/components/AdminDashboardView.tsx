@@ -17,13 +17,14 @@ import { MembersPanel } from './MembersPanel';
 import { OverviewPanel } from './OverviewPanel';
 import { OrdersPanel } from './OrdersPanel';
 import { CompaniesPanel } from './CompaniesPanel';
+import { ServicesPanel } from './ServicesPanel';
 import { PaymentsPanel } from './PaymentsPanel';
 import { ReportsPanel } from './ReportsPanel';
 import { LoadingBlock, SegTabs } from './kit';
 
-const ADMIN_TABS: AdminTab[] = ['overview', 'reports', 'members', 'listings', 'payments', 'orders', 'companies', 'leads', 'inbox'];
+const ADMIN_TABS: AdminTab[] = ['overview', 'reports', 'members', 'listings', 'payments', 'orders', 'companies', 'services', 'leads', 'inbox'];
 // Moderators have no analytics: they land on the report queue.
-const MODERATOR_TABS: AdminTab[] = ['reports', 'members', 'listings', 'leads', 'inbox'];
+const MODERATOR_TABS: AdminTab[] = ['reports', 'members', 'listings', 'services', 'leads', 'inbox'];
 
 /**
  * Admin home. One request loads every counter and chart (the SQL function admin_dashboard);
@@ -100,6 +101,7 @@ export function AdminDashboardView({ isAdmin }: { isAdmin: boolean }) {
           { id: 'listings', label: 'Listings', count: d?.listings.live },
           ...(isAdmin ? [{ id: 'payments' as const, label: 'Payments', count: d?.revenue.waiting, alert: true }] : []),
           ...(isAdmin ? [{ id: 'orders' as const, label: 'Orders' }, { id: 'companies' as const, label: 'Companies' }] : []),
+          { id: 'services', label: 'Services' },
           { id: 'leads', label: 'Leads' },
           { id: 'inbox', label: 'Inbox', count: inbox ? inbox.appeals + inbox.feedback : undefined, alert: !!inbox && inbox.appeals > 0 },
         ]}
@@ -115,6 +117,7 @@ export function AdminDashboardView({ isAdmin }: { isAdmin: boolean }) {
       {tab === 'payments' && isAdmin && <PaymentsPanel key={`p${epoch}`} stats={d?.revenue} run={run} />}
       {tab === 'orders' && isAdmin && <OrdersPanel key={`o${epoch}`} run={run} />}
       {tab === 'companies' && isAdmin && <CompaniesPanel key={`c${epoch}`} run={run} />}
+      {tab === 'services' && <ServicesPanel key={`s${epoch}`} run={run} />}
       {tab === 'leads' && <LeadsPanel key={`d${epoch}`} run={run} />}
       {tab === 'inbox' && <InboxPanel key={`i${epoch}`} counts={inbox} preset={preset} run={run} />}
     </>

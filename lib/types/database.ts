@@ -1647,6 +1647,68 @@ export type Database = {
           },
         ];
       };
+      service_bookings: {
+        Row: {
+          case_id: string | null;
+          category: string;
+          commission_paise: number | null;
+          commission_pct: number | null;
+          created_at: string;
+          details: string | null;
+          final_amount: number | null;
+          id: string;
+          preferred_date: string | null;
+          quoted_amount: number | null;
+          staff_note: string | null;
+          status: string;
+          updated_at: string;
+          user_id: string | null;
+          vendor_id: string | null;
+        };
+        Insert: {
+          case_id?: string | null;
+          category: string;
+          commission_paise?: number | null;
+          commission_pct?: number | null;
+          created_at?: string;
+          details?: string | null;
+          final_amount?: number | null;
+          id?: string;
+          preferred_date?: string | null;
+          quoted_amount?: number | null;
+          staff_note?: string | null;
+          status?: string;
+          updated_at?: string;
+          user_id?: string | null;
+          vendor_id?: string | null;
+        };
+        Update: {
+          case_id?: string | null;
+          category?: string;
+          commission_paise?: number | null;
+          commission_pct?: number | null;
+          created_at?: string;
+          details?: string | null;
+          final_amount?: number | null;
+          id?: string;
+          preferred_date?: string | null;
+          quoted_amount?: number | null;
+          staff_note?: string | null;
+          status?: string;
+          updated_at?: string;
+          user_id?: string | null;
+          vendor_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "service_bookings_vendor_id_fkey";
+            columns: ["vendor_id"];
+            isOneToOne: false;
+            referencedRelation: "vendors";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       stay_terms: {
         Row: {
           foreign_guests_ok: boolean;
@@ -1815,6 +1877,54 @@ export type Database = {
         };
         Relationships: [];
       };
+      vendors: {
+        Row: {
+          active: boolean;
+          category: string;
+          cities: string[];
+          commission_pct: number;
+          contact_email: string | null;
+          contact_phone: string | null;
+          created_at: string;
+          description: string | null;
+          id: string;
+          name: string;
+          price_from: number | null;
+          price_unit: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          active?: boolean;
+          category: string;
+          cities?: string[];
+          commission_pct?: number;
+          contact_email?: string | null;
+          contact_phone?: string | null;
+          created_at?: string;
+          description?: string | null;
+          id?: string;
+          name: string;
+          price_from?: number | null;
+          price_unit?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          active?: boolean;
+          category?: string;
+          cities?: string[];
+          commission_pct?: number;
+          contact_email?: string | null;
+          contact_phone?: string | null;
+          created_at?: string;
+          description?: string | null;
+          id?: string;
+          name?: string;
+          price_from?: number | null;
+          price_unit?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       visits: {
         Row: {
           cancelled_by: string | null;
@@ -1939,6 +2049,12 @@ export type Database = {
       feature_on: { Args: { p_name: string }; Returns: boolean };
       chat_contact_filtered: { Args: { p_conversation: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      booking_vendor_contact: { Args: { p_booking: string }; Returns: Json[] };
+      cancel_service: { Args: { p_booking: string }; Returns: undefined };
+      request_service: { Args: { p_vendor: string; p_date: string; p_details: string; p_case?: string }; Returns: string };
+      staff_list_bookings: { Args: { p_status?: string }; Returns: Json[] };
+      staff_save_vendor: { Args: { p_id: string; p_vendor: Json }; Returns: string };
+      staff_update_booking: { Args: { p_booking: string; p_status: string; p_quoted?: number; p_final?: number; p_note?: string }; Returns: undefined };
       add_case_comment: { Args: { p_case: string; p_body: string }; Returns: undefined };
       add_case_task: { Args: { p_case: string; p_title: string; p_owner?: string; p_due?: string }; Returns: string };
       case_role: { Args: { p_case: string }; Returns: string };
