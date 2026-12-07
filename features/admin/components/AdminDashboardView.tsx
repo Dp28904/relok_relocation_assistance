@@ -15,11 +15,12 @@ import { LeadsPanel } from './LeadsPanel';
 import { ListingsPanel } from './ListingsPanel';
 import { MembersPanel } from './MembersPanel';
 import { OverviewPanel } from './OverviewPanel';
+import { OrdersPanel } from './OrdersPanel';
 import { PaymentsPanel } from './PaymentsPanel';
 import { ReportsPanel } from './ReportsPanel';
 import { LoadingBlock, SegTabs } from './kit';
 
-const ADMIN_TABS: AdminTab[] = ['overview', 'reports', 'members', 'listings', 'payments', 'leads', 'inbox'];
+const ADMIN_TABS: AdminTab[] = ['overview', 'reports', 'members', 'listings', 'payments', 'orders', 'leads', 'inbox'];
 // Moderators have no analytics: they land on the report queue.
 const MODERATOR_TABS: AdminTab[] = ['reports', 'members', 'listings', 'leads', 'inbox'];
 
@@ -97,6 +98,7 @@ export function AdminDashboardView({ isAdmin }: { isAdmin: boolean }) {
           { id: 'members', label: 'Members', count: d?.members.total },
           { id: 'listings', label: 'Listings', count: d?.listings.live },
           ...(isAdmin ? [{ id: 'payments' as const, label: 'Payments', count: d?.revenue.waiting, alert: true }] : []),
+          ...(isAdmin ? [{ id: 'orders' as const, label: 'Orders' }] : []),
           { id: 'leads', label: 'Leads' },
           { id: 'inbox', label: 'Inbox', count: inbox ? inbox.appeals + inbox.feedback : undefined, alert: !!inbox && inbox.appeals > 0 },
         ]}
@@ -110,6 +112,7 @@ export function AdminDashboardView({ isAdmin }: { isAdmin: boolean }) {
       {tab === 'members' && <MembersPanel key={`m${epoch}`} stats={d?.members} preset={preset} run={run} isAdmin={isAdmin} />}
       {tab === 'listings' && <ListingsPanel key={`l${epoch}`} stats={d?.listings} preset={preset} run={run} isAdmin={isAdmin} />}
       {tab === 'payments' && isAdmin && <PaymentsPanel key={`p${epoch}`} stats={d?.revenue} run={run} />}
+      {tab === 'orders' && isAdmin && <OrdersPanel key={`o${epoch}`} run={run} />}
       {tab === 'leads' && <LeadsPanel key={`d${epoch}`} run={run} />}
       {tab === 'inbox' && <InboxPanel key={`i${epoch}`} counts={inbox} preset={preset} run={run} />}
     </>

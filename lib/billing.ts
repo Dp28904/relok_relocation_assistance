@@ -18,6 +18,8 @@ export interface BillingConfig {
   /** The UPI ID payments go to, or null while it is not configured. */
   upi_id: string | null
   payee_name: string
+  /** Online payment through the gateway is switched on (migration 032, switch 'billing_gateway'). */
+  online?: boolean
 }
 
 export type PaymentStatus = 'pending' | 'submitted' | 'approved' | 'rejected' | 'expired' | 'cancelled'

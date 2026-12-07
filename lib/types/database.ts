@@ -232,6 +232,48 @@ export type Database = {
           },
         ];
       };
+      entitlements: {
+        Row: {
+          created_at: string;
+          granted_by: string | null;
+          id: string;
+          kind: string;
+          revoked_at: string | null;
+          source_order_id: string | null;
+          subject_id: string | null;
+          subject_type: string;
+          user_id: string;
+          valid_from: string;
+          valid_until: string;
+        };
+        Insert: {
+          created_at?: string;
+          granted_by?: string | null;
+          id?: string;
+          kind: string;
+          revoked_at?: string | null;
+          source_order_id?: string | null;
+          subject_id?: string | null;
+          subject_type: string;
+          user_id: string;
+          valid_from?: string;
+          valid_until: string;
+        };
+        Update: {
+          created_at?: string;
+          granted_by?: string | null;
+          id?: string;
+          kind?: string;
+          revoked_at?: string | null;
+          source_order_id?: string | null;
+          subject_id?: string | null;
+          subject_type?: string;
+          user_id?: string;
+          valid_from?: string;
+          valid_until?: string;
+        };
+        Relationships: [];
+      };
       favorites: {
         Row: {
           created_at: string;
@@ -552,6 +594,69 @@ export type Database = {
           },
         ];
       };
+      orders: {
+        Row: {
+          amount_paise: number;
+          created_at: string;
+          failure_reason: string | null;
+          gst_paise: number;
+          id: string;
+          invoice_no: string | null;
+          listing_payment_id: string | null;
+          paid_at: string | null;
+          product_code: string;
+          provider: string;
+          refund_note: string | null;
+          refunded_at: string | null;
+          refunded_by: string | null;
+          provider_order_id: string | null;
+          provider_payment_id: string | null;
+          status: string;
+          subject_id: string | null;
+          user_id: string | null;
+        };
+        Insert: {
+          amount_paise: number;
+          created_at?: string;
+          failure_reason?: string | null;
+          gst_paise: number;
+          id?: string;
+          invoice_no?: string | null;
+          listing_payment_id?: string | null;
+          paid_at?: string | null;
+          product_code: string;
+          provider?: string;
+          refund_note?: string | null;
+          refunded_at?: string | null;
+          refunded_by?: string | null;
+          provider_order_id?: string | null;
+          provider_payment_id?: string | null;
+          status?: string;
+          subject_id?: string | null;
+          user_id?: string | null;
+        };
+        Update: {
+          amount_paise?: number;
+          created_at?: string;
+          failure_reason?: string | null;
+          gst_paise?: number;
+          id?: string;
+          invoice_no?: string | null;
+          listing_payment_id?: string | null;
+          paid_at?: string | null;
+          product_code?: string;
+          provider?: string;
+          refund_note?: string | null;
+          refunded_at?: string | null;
+          refunded_by?: string | null;
+          provider_order_id?: string | null;
+          provider_payment_id?: string | null;
+          status?: string;
+          subject_id?: string | null;
+          user_id?: string | null;
+        };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           avatar_url: string | null;
@@ -611,6 +716,42 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      products: {
+        Row: {
+          active: boolean;
+          code: string;
+          grants: string | null;
+          grants_days: number | null;
+          gst_rate_bp: number;
+          name: string;
+          price_paise: number;
+          subject_type: string;
+          updated_at: string;
+        };
+        Insert: {
+          active?: boolean;
+          code: string;
+          grants?: string | null;
+          grants_days?: number | null;
+          gst_rate_bp?: number;
+          name: string;
+          price_paise: number;
+          subject_type: string;
+          updated_at?: string;
+        };
+        Update: {
+          active?: boolean;
+          code?: string;
+          grants?: string | null;
+          grants_days?: number | null;
+          gst_rate_bp?: number;
+          name?: string;
+          price_paise?: number;
+          subject_type?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
       properties: {
         Row: {
@@ -1253,6 +1394,17 @@ export type Database = {
       feature_on: { Args: { p_name: string }; Returns: boolean };
       chat_contact_filtered: { Args: { p_conversation: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      admin_list_orders: { Args: { p_view?: string; p_search?: string; p_limit?: number; p_offset?: number }; Returns: Json[] };
+      admin_mark_order_refunded: { Args: { p_order: string; p_note: string }; Returns: Json };
+      my_orders: { Args: { p_limit?: number }; Returns: Json[] };
+      attach_provider_order: { Args: { p_order: string; p_provider_order: string }; Returns: undefined };
+      create_order: { Args: { p_product: string; p_subject?: string }; Returns: Json };
+      expire_stale_orders: { Args: Record<PropertyKey, never>; Returns: number };
+      grant_entitlement_admin: { Args: { p_user: string; p_kind: string; p_subject: string; p_days: number; p_note: string }; Returns: string };
+      has_entitlement: { Args: { p_kind: string; p_subject: string }; Returns: boolean };
+      mark_order_failed: { Args: { p_provider_order: string; p_reason: string; p_event_id: string; p_event_type: string; p_payload_hash: string }; Returns: Json };
+      mark_order_paid: { Args: { p_provider_order: string; p_provider_payment: string; p_amount_paise: number; p_event_id: string; p_event_type: string; p_payload_hash: string }; Returns: Json };
+      revoke_entitlement_admin: { Args: { p_id: string; p_note: string }; Returns: undefined };
       purge_old_relocation_requests: { Args: Record<PropertyKey, never>; Returns: number };
       listing_location: {
         Args: { p_property_id: string };

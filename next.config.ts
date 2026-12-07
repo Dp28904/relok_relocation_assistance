@@ -19,12 +19,13 @@ const supabaseWs = supabaseOrigin.replace(/^http/, 'ws');
  */
 const csp = [
   `default-src 'self'`,
-  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${isDev ? " 'unsafe-eval'" : ''}`,
+  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://checkout.razorpay.com${isDev ? " 'unsafe-eval'" : ''}`,
   `style-src 'self' 'unsafe-inline'`,
   `img-src 'self' data: blob: ${supabaseOrigin} https://images.unsplash.com https://lh3.googleusercontent.com https://platform-lookaside.fbsbx.com`,
   `font-src 'self' data:`,
-  `connect-src 'self' ${supabaseOrigin} ${supabaseWs} https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io${isDev ? ' ws://localhost:* http://localhost:*' : ''}`,
-  `frame-src https://challenges.cloudflare.com`,
+  `connect-src 'self' ${supabaseOrigin} ${supabaseWs} https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io https://api.razorpay.com https://lumberjack.razorpay.com${isDev ? ' ws://localhost:* http://localhost:*' : ''}`,
+  // Razorpay Checkout runs in its own frames (api.razorpay.com) and may load bank pages inside them.
+  `frame-src https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com`,
   `frame-ancestors 'none'`,
   `object-src 'none'`,
   `base-uri 'self'`,
@@ -41,7 +42,7 @@ const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), payment=(), usb=(), geolocation=(self)' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com"), usb=(), geolocation=(self)' },
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
   { key: 'X-DNS-Prefetch-Control', value: 'off' },
 ];

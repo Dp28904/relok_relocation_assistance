@@ -13,6 +13,10 @@ const base = z.object({
   // Optional everywhere
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().optional(),
   RELOCATION_LEADS_EMAIL: z.string().optional(),
+  RAZORPAY_KEY_ID: z.string().optional(),
+  RELOK_GSTIN: z.string().optional(),
+  RAZORPAY_KEY_SECRET: z.string().optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
   TRUSTED_PROXY_HOPS: z.string().regex(/^\d+$/, 'TRUSTED_PROXY_HOPS must be a number').optional(),
   SENTRY_DSN: z.string().url().optional().or(z.literal('')),
   RESEND_API_KEY: z.string().optional(),
@@ -51,6 +55,10 @@ export function checkEnv(env: NodeJS.ProcessEnv = process.env, isProduction = en
     if (env.REQUIRE_STAFF_MFA !== 'on') warnings.push('REQUIRE_STAFF_MFA is not "on": admins and moderators can use the admin area with a password alone.')
     if (env.PHONE_TEST_MODE === 'on') warnings.push(env.VERCEL_ENV === 'production' ? 'PHONE_TEST_MODE=on is IGNORED on the production deployment: mobile numbers are verified by SMS.' : 'PHONE_TEST_MODE=on: mobile numbers are accepted with the code 123456 and no SMS is sent. Never use this with real users.')
     if (!env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) warnings.push('CAPTCHA is off (NEXT_PUBLIC_TURNSTILE_SITE_KEY is empty).')
+    const rzp = [env.RAZORPAY_KEY_ID, env.RAZORPAY_KEY_SECRET, env.RAZORPAY_WEBHOOK_SECRET].filter(Boolean).length
+    if (rzp > 0 && rzp < 3) warnings.push('Razorpay is half set up: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET are all needed. Online payment stays off.')
+    else if (rzp === 0) warnings.push('Razorpay keys are not set: online payment is off (owners can still pay by UPI and UTR).')
+    else if (env.RAZORPAY_KEY_ID?.startsWith('rzp_test_')) warnings.push('Razorpay TEST keys are in use: no real money moves.')
   }
   return { ok: errors.length === 0, errors, warnings }
 }

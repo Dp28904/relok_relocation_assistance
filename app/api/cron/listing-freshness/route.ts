@@ -54,7 +54,10 @@ export async function GET(request: Request) {
   // Relocation leads (migration 031): personal details are deleted 18 months after the last update unless won.
   // Runs here to stay within the cron jobs the plan allows; a failure does not fail the listing job.
   const purge = await createAdminClient().rpc('purge_old_relocation_requests');
+  // Online orders nobody paid within a day are closed (migration 032).
+  const expired = await createAdminClient().rpc('expire_stale_orders');
+  if (expired.error) console.error('[cron:listing-freshness] order expiry failed:', expired.error.message);
   if (purge.error) console.error('[cron:listing-freshness] lead purge failed:', purge.error.message);
 
-  return NextResponse.json({ paused: result.expired.length, reminded: result.reminded.length, emailed: sent, leadsPurged: purge.data ?? 0 });
+  return NextResponse.json({ paused: result.expired.length, reminded: result.reminded.length, emailed: sent, leadsPurged: purge.data ?? 0, ordersExpired: expired.data ?? 0 });
 }

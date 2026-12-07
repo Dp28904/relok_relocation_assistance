@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Smartphone } from 'lucide-react';
+import { Check, Copy, CreditCard, Smartphone } from 'lucide-react';
+import { payOnline } from '@/lib/payments/checkout-client';
 import { cancelListingPayment, startListingPayment, submitListingPayment } from '@/actions/billing.actions';
 import { Button } from '@/components/ui/Button';
 import { FormAlert, inputClasses } from '@/components/ui/Input';
@@ -54,6 +55,8 @@ export function PaymentPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [qr, setQr] = useState('');
+  const [online, setOnline] = useState<'idle' | 'paying' | 'confirming' | 'paid' | 'pending'>('idle');
+  const [showUpi, setShowUpi] = useState(!billing.online);
 
   const open = payment && (payment.status === 'pending' || payment.status === 'submitted') ? payment : null;
   const link =
@@ -73,7 +76,50 @@ export function PaymentPanel({
 
   const price = formatRupees(billing.price_paise);
 
-  if (!billing.upi_id) {
+  // Card, UPI app, netbanking or wallet through Razorpay. Goes live as soon as the gateway confirms (webhook).
+  const payNow = async () => {
+    setError('');
+    setOnline('paying');
+    const res = await payOnline('listing_30d', propertyId);
+    if (res.status === 'paid') {
+      setOnline('paid');
+      onChanged?.();
+    } else if (res.status === 'pending') {
+      setOnline('pending');
+    } else {
+      setOnline('idle');
+      if (res.status === 'failed') setError(res.error);
+    }
+  };
+
+  if (online === 'paid' || online === 'pending') {
+    return (
+      <div role="status" className="rounded-lg border border-line bg-white p-4 text-sm text-body">
+        <p className="font-medium text-ink">{online === 'paid' ? 'Payment received. Your listing is live.' : 'Payment received. Confirming with the bank…'}</p>
+        <p className="mt-1">
+          {online === 'paid'
+            ? `It stays live for ${billing.period_days} days. Your GST invoice is in the email we just sent.`
+            : 'This usually takes a minute. Your listing goes live by itself and we will email you; no need to pay again.'}
+        </p>
+      </div>
+    );
+  }
+
+  const onlineBlock = billing.online ? (
+    <div className="space-y-2">
+      <Button fullWidth={false} isLoading={online === 'paying'} icon={<CreditCard className="size-4" aria-hidden />} onClick={payNow}>
+        Pay {formatRupees(open?.amount_paise ?? billing.price_paise)} online
+      </Button>
+      <p className="text-xs text-muted">UPI, card, netbanking or wallet. The listing goes live as soon as the payment is confirmed.</p>
+      {!showUpi && (
+        <button type="button" onClick={() => setShowUpi(true)} className="text-xs text-muted underline hover:text-ink cursor-pointer">
+          Or pay to our UPI ID and send the reference
+        </button>
+      )}
+    </div>
+  ) : null;
+
+  if (!billing.upi_id && !billing.online) {
     return (
       <div className="rounded-lg border border-line bg-white p-4 text-sm text-body">
         Payments are being set up. Please check back soon, or write to us from the Help page.
@@ -138,17 +184,40 @@ export function PaymentPanel({
           </FormAlert>
         )}
         {error && <FormAlert>{error}</FormAlert>}
-        <p className="text-body">Pay {price} to put this listing live for {billing.period_days} days. You pay by UPI to us directly: no card or account needed.</p>
-        <Button fullWidth={false} isLoading={busy} onClick={start}>
-          Pay {price}
-        </Button>
+        <p className="text-body">
+          Pay {price} to put this listing live for {billing.period_days} days.
+          {!billing.online && ' You pay by UPI to us directly: no card or account needed.'}
+        </p>
+        {onlineBlock}
+        {showUpi && billing.upi_id && (
+          <Button fullWidth={false} variant={billing.online ? 'secondary' : 'primary'} isLoading={busy} onClick={start}>
+            {billing.online ? 'Pay by UPI ID instead' : `Pay ${price}`}
+          </Button>
+        )}
       </div>
     );
   }
 
   // ------------------------------------------------------------------ pay, then send the UTR
+  // (An online attempt also leaves an open payment row. Without a UPI ID, only the online button applies.)
+  if (!billing.upi_id) {
+    return (
+      <div className="space-y-3 rounded-lg border border-line bg-white p-4 text-sm">
+        {error && <FormAlert>{error}</FormAlert>}
+        {onlineBlock}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 rounded-lg border border-line bg-white p-4 text-sm">
+      {billing.online && (
+        <div className="border-b border-line pb-4">
+          {onlineBlock}
+          <p className="mt-3 text-xs font-medium text-muted">Or pay by UPI ID:</p>
+          {error && <div className="mt-2"><FormAlert>{error}</FormAlert></div>}
+        </div>
+      )}
       <ol className="list-decimal space-y-4 pl-5 text-body">
         <li>
           <p className="font-medium text-ink">Pay {formatRupees(open.amount_paise)} by UPI</p>
@@ -165,7 +234,7 @@ export function PaymentPanel({
               </a>
               <p className="flex flex-wrap items-center gap-2">
                 <span className="text-muted">UPI ID</span> <span className="select-all font-mono text-ink">{billing.upi_id}</span>
-                <CopyButton text={billing.upi_id} label="UPI ID" />
+                <CopyButton text={billing.upi_id ?? ''} label="UPI ID" />
               </p>
               <p className="flex flex-wrap items-center gap-2">
                 <span className="text-muted">Write this in the note</span> <span className="select-all font-mono text-ink">{open.reference}</span>

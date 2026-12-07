@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronUp, ConciergeBell, LogOut, MessageCircleQuestion, ShieldCheck, LifeBuoy, UserRound } from 'lucide-react';
+import { ChevronUp, ConciergeBell, LogOut, MessageCircleQuestion, ShieldCheck, LifeBuoy, UserRound, Receipt } from 'lucide-react';
 import { signOut } from '@/actions/auth.actions';
 import { Avatar } from '@/components/ui/Avatar';
 import type { ShellViewer } from './AppShell';
@@ -78,6 +78,9 @@ export function UserMenu({ viewer, compact = false }: { viewer: ShellViewer; com
           <div className="my-1 h-px bg-line" />
           <Link href="/profile" role="menuitem" className={item} onClick={() => setOpen(false)}>
             <UserRound className="size-4" aria-hidden /> Profile and settings
+          </Link>
+          <Link href="/billing" role="menuitem" className={item} onClick={() => setOpen(false)}>
+            <Receipt className="size-4" aria-hidden /> Payments and invoices
           </Link>
           <Link href="/services" role="menuitem" className={item} onClick={() => setOpen(false)}>
             <ConciergeBell className="size-4" aria-hidden /> Services <span className="ml-auto text-[10px] uppercase text-faint">Soon</span>

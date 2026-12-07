@@ -7,9 +7,11 @@ import { ModerationRepository } from '@/lib/repositories/moderation.repository'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { emailMemberAfter } from '@/lib/server/notify'
 import { paymentApprovedEmail, paymentReceivedEmail, paymentRejectedEmail } from '@/lib/email'
+import { razorpayConfigured } from '@/lib/payments/razorpay'
 import { parseBankStatement, type BillingConfig, type PaymentStatus } from '@/lib/billing'
 import { Id, NoInput, OptionalText, Paging } from '@/lib/validators/common'
 import type { AdminPayment } from '@/lib/types/admin'
+import type { AdminOrder } from '@/lib/orders'
 
 // Paid listings (migration 025). The rules live in the database; these actions are the doors to it.
 // Money is handled by admins only: moderators cannot approve or import.
@@ -26,7 +28,11 @@ export const getMyBilling = defineAction(
     rateLimit: (_i, { user }) => [{ key: `read:billing:${user!.id}`, max: 60, windowSeconds: 60 }],
     rateLimitMode: 'alongside',
   },
-  async (_input, { db }) => unwrap(await db.rpc('my_billing')) as unknown as BillingConfig
+  async (_input, { db }) => {
+    const cfg = unwrap(await db.rpc('my_billing')) as unknown as BillingConfig
+    // Offer online payment only when the switch is on AND the gateway keys are set on this server.
+    return { ...cfg, online: !!cfg.online && razorpayConfigured() }
+  }
 )
 
 interface PaymentRow {
@@ -179,5 +185,40 @@ export const importBankStatement = defineAction(
       }
     }
     return { approved: res.approved.length, unmatched: res.unmatched, wrongAmount: res.wrong_amount, notOpen: res.not_open.length, skipped: parsed.skipped, rows: parsed.rows.length, error: null as string | null }
+  }
+)
+
+// ---------------------------------------------------------------------------
+// Admin → Orders (migration 034). Admins only; the database checks two-step verification again.
+// ---------------------------------------------------------------------------
+
+export const listOrders = defineAction(
+  {
+    name: 'listOrders',
+    access: 'admin',
+    input: z.object({
+      view: z.enum(['paid', 'attention', 'failed', 'refunded', 'unpaid', 'all']).default('paid'),
+      search: z.string().trim().max(80).optional(),
+      limit: z.number().int().min(1).max(100).default(30),
+      offset: z.number().int().min(0).max(10_000).default(0),
+    }),
+  },
+  async ({ view, search, limit, offset }, { db }) => {
+    const { data, error } = await db.rpc('admin_list_orders', { p_view: view, p_search: search || undefined, p_limit: limit + 1, p_offset: offset })
+    if (error) throw error
+    return toPage((data ?? []) as unknown as AdminOrder[], limit)
+  }
+)
+
+export const markOrderRefunded = defineAction(
+  {
+    name: 'markOrderRefunded',
+    access: 'admin',
+    input: z.object({ orderId: Id, note: z.string().trim().min(3, 'Write why, and the Razorpay refund id').max(300) }),
+  },
+  async ({ orderId, note }, { db }) => {
+    const { data, error } = await db.rpc('admin_mark_order_refunded', { p_order: orderId, p_note: note })
+    if (error) throw error
+    return data as unknown as { id: string; status: 'refunded' }
   }
 )
