@@ -336,3 +336,18 @@ export function agreementReminderEmail(opts: { to: string; kind: 'renewal' | 'po
         button: { label: 'Open the checklist', href: opts.href },
       })
 }
+
+/** Company accounts (migration 040): an invite to join a company's Relok account. The link is single use. */
+export function orgInviteEmail(opts: { to: string; orgName: string; role: 'org_admin' | 'hr' | 'employee'; link: string }): Email {
+  const employee = opts.role === 'employee'
+  return layout({
+    to: opts.to,
+    subject: employee ? `${opts.orgName} is helping you move with Relok` : `Set up ${opts.orgName}'s Relok account`,
+    lines: employee
+      ? [`${opts.orgName} uses Relok to help staff find a home in Gandhinagar and Ahmedabad: verified places, visits, the rent agreement and move-in.`,
+         `Sign in (or create your Relok account) with this email address, ${opts.to}, then accept. Your HR team will see how your move is going (visit booked, agreement signed, moved in), never your messages or payments.`]
+      : [`You have been added to ${opts.orgName}'s company account on Relok, to invite and follow the people you are relocating.`,
+         `Sign in (or create your Relok account) with this email address, ${opts.to}, then accept.`],
+    button: { label: 'Accept the invite', href: opts.link },
+  })
+}

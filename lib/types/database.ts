@@ -776,6 +776,102 @@ export type Database = {
           },
         ];
       };
+      org_members: {
+        Row: {
+          arrival_date: string | null;
+          budget_monthly: number | null;
+          consented_at: string | null;
+          created_at: string;
+          email: string;
+          full_name: string | null;
+          id: string;
+          invite_expires_at: string | null;
+          invite_token_hash: string | null;
+          invited_by: string | null;
+          joined_at: string | null;
+          org_id: string;
+          role: string;
+          status: string;
+          updated_at: string;
+          user_id: string | null;
+        };
+        Insert: {
+          arrival_date?: string | null;
+          budget_monthly?: number | null;
+          consented_at?: string | null;
+          created_at?: string;
+          email: string;
+          full_name?: string | null;
+          id?: string;
+          invite_expires_at?: string | null;
+          invite_token_hash?: string | null;
+          invited_by?: string | null;
+          joined_at?: string | null;
+          org_id: string;
+          role: string;
+          status?: string;
+          updated_at?: string;
+          user_id?: string | null;
+        };
+        Update: {
+          arrival_date?: string | null;
+          budget_monthly?: number | null;
+          consented_at?: string | null;
+          created_at?: string;
+          email?: string;
+          full_name?: string | null;
+          id?: string;
+          invite_expires_at?: string | null;
+          invite_token_hash?: string | null;
+          invited_by?: string | null;
+          joined_at?: string | null;
+          org_id?: string;
+          role?: string;
+          status?: string;
+          updated_at?: string;
+          user_id?: string | null;
+        };
+        Relationships: [];
+      };
+      organizations: {
+        Row: {
+          billing_address: string | null;
+          created_at: string;
+          created_by: string | null;
+          default_budget_monthly: number | null;
+          default_stay_months: number | null;
+          gstin: string | null;
+          id: string;
+          name: string;
+          status: string;
+          updated_at: string;
+        };
+        Insert: {
+          billing_address?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          default_budget_monthly?: number | null;
+          default_stay_months?: number | null;
+          gstin?: string | null;
+          id?: string;
+          name: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Update: {
+          billing_address?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          default_budget_monthly?: number | null;
+          default_stay_months?: number | null;
+          gstin?: string | null;
+          id?: string;
+          name?: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       orders: {
         Row: {
           amount_paise: number;
@@ -1726,6 +1822,16 @@ export type Database = {
       feature_on: { Args: { p_name: string }; Returns: boolean };
       chat_contact_filtered: { Args: { p_conversation: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      admin_create_organization: { Args: { p_name: string; p_gstin: string; p_billing_address: string; p_budget: number; p_stay_months: number; p_hr_email: string; p_hr_name: string }; Returns: Json };
+      admin_list_organizations: { Args: Record<PropertyKey, never>; Returns: Json[] };
+      is_org_hr: { Args: { p_org: string }; Returns: boolean };
+      my_organizations: { Args: Record<PropertyKey, never>; Returns: Json[] };
+      org_accept_invite: { Args: { p_token: string }; Returns: string };
+      org_dashboard: { Args: { p_org: string }; Returns: Json };
+      org_invite_member: { Args: { p_org: string; p_email: string; p_role: string; p_name?: string; p_budget?: number; p_arrival?: string }; Returns: string };
+      org_invite_preview: { Args: { p_token: string }; Returns: Json };
+      org_remove_member: { Args: { p_member: string }; Returns: undefined };
+      org_update_member: { Args: { p_member: string; p_budget: number; p_arrival: string }; Returns: undefined };
       confirm_handover_report: { Args: { p_report: string }; Returns: undefined };
       handover_folder_ok: { Args: { p_name: string }; Returns: boolean };
       renew_agreement: { Args: { p_agreement: string }; Returns: string };
