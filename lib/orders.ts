@@ -44,3 +44,13 @@ export function gstSplit(amountPaise: number, gstPaise: number) {
   const half = Math.floor(gstPaise / 2)
   return { taxable: amountPaise - gstPaise, cgst: half, sgst: gstPaise - half, total: amountPaise }
 }
+
+/**
+ * GST split for a company invoice (migration 043). Relok is registered in Gujarat (state code 24): a buyer whose GSTIN
+ * starts with 24 pays CGST + SGST; any other state pays IGST. Without a GSTIN, Gujarat is assumed (to confirm with the CA).
+ */
+export function gstForBuyer(gstPaise: number, buyerGstin: string | null | undefined, sellerState = '24') {
+  const intra = !buyerGstin || buyerGstin.slice(0, 2) === sellerState
+  const half = Math.floor(gstPaise / 2)
+  return intra ? { kind: 'intra' as const, cgst: half, sgst: gstPaise - half, igst: 0 } : { kind: 'inter' as const, cgst: 0, sgst: 0, igst: gstPaise }
+}

@@ -149,3 +149,10 @@ describe('agreements (step 3.2)', async () => {
     expect(stepIndex('cancelled')).toBe(0);
   });
 });
+
+describe('company invoice GST (step 4.4)', async () => {
+  const { gstForBuyer } = await import('@/lib/orders');
+  it('a Gujarat company (GSTIN 24…) pays CGST + SGST', () => expect(gstForBuyer(900001, '24AAACA1234A1Z5')).toEqual({ kind: 'intra', cgst: 450000, sgst: 450001, igst: 0 }));
+  it('a Maharashtra company (27…) pays IGST', () => expect(gstForBuyer(900000, '27AAACB1234B1Z5')).toEqual({ kind: 'inter', cgst: 0, sgst: 0, igst: 900000 }));
+  it('no GSTIN: treated as Gujarat', () => expect(gstForBuyer(100, null).kind).toBe('intra'));
+});

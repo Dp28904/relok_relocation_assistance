@@ -842,6 +842,96 @@ export type Database = {
           },
         ];
       };
+      org_charges: {
+        Row: {
+          amount_paise: number;
+          case_id: string | null;
+          charge_date: string;
+          created_at: string;
+          created_by: string | null;
+          description: string;
+          gst_rate_bp: number;
+          id: string;
+          invoice_id: string | null;
+          org_id: string;
+        };
+        Insert: {
+          amount_paise: number;
+          case_id?: string | null;
+          charge_date?: string;
+          created_at?: string;
+          created_by?: string | null;
+          description: string;
+          gst_rate_bp?: number;
+          id?: string;
+          invoice_id?: string | null;
+          org_id: string;
+        };
+        Update: {
+          amount_paise?: number;
+          case_id?: string | null;
+          charge_date?: string;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string;
+          gst_rate_bp?: number;
+          id?: string;
+          invoice_id?: string | null;
+          org_id?: string;
+        };
+        Relationships: [];
+      };
+      org_invoices: {
+        Row: {
+          due_date: string;
+          gst_paise: number;
+          id: string;
+          invoice_no: string;
+          issued_at: string;
+          issued_by: string | null;
+          org_id: string;
+          paid_at: string | null;
+          payment_ref: string | null;
+          period_end: string;
+          status: string;
+          subtotal_paise: number;
+          total_paise: number;
+          voided_at: string | null;
+        };
+        Insert: {
+          due_date: string;
+          gst_paise: number;
+          id?: string;
+          invoice_no: string;
+          issued_at?: string;
+          issued_by?: string | null;
+          org_id: string;
+          paid_at?: string | null;
+          payment_ref?: string | null;
+          period_end: string;
+          status?: string;
+          subtotal_paise: number;
+          total_paise: number;
+          voided_at?: string | null;
+        };
+        Update: {
+          due_date?: string;
+          gst_paise?: number;
+          id?: string;
+          invoice_no?: string;
+          issued_at?: string;
+          issued_by?: string | null;
+          org_id?: string;
+          paid_at?: string | null;
+          payment_ref?: string | null;
+          period_end?: string;
+          status?: string;
+          subtotal_paise?: number;
+          total_paise?: number;
+          voided_at?: string | null;
+        };
+        Relationships: [];
+      };
       org_members: {
         Row: {
           arrival_date: string | null;
@@ -2049,6 +2139,10 @@ export type Database = {
       feature_on: { Args: { p_name: string }; Returns: boolean };
       chat_contact_filtered: { Args: { p_conversation: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      admin_issue_org_invoice: { Args: { p_org: string; p_period_end: string; p_due_days?: number }; Returns: string };
+      admin_set_org_invoice: { Args: { p_invoice: string; p_status: string; p_ref?: string }; Returns: undefined };
+      staff_add_org_charge: { Args: { p_org: string; p_description: string; p_amount_paise: number; p_gst_rate_bp?: number; p_case?: string; p_date?: string }; Returns: string };
+      staff_remove_org_charge: { Args: { p_charge: string }; Returns: undefined };
       booking_vendor_contact: { Args: { p_booking: string }; Returns: Json[] };
       cancel_service: { Args: { p_booking: string }; Returns: undefined };
       request_service: { Args: { p_vendor: string; p_date: string; p_details: string; p_case?: string }; Returns: string };

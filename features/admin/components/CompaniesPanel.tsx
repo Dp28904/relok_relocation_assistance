@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { shortDate } from '@/lib/format';
 import type { Runner } from '../nav';
 import { LoadingBlock } from './kit';
+import { CompanyBilling } from './CompanyBilling';
 
 /** Company accounts (migration 040). Admins create them after a sales call; the HR contact gets an invite email. */
 export function CompaniesPanel({ run }: { run: Runner }) {
@@ -17,6 +18,7 @@ export function CompaniesPanel({ run }: { run: Runner }) {
   const [f, setF] = useState({ name: '', gstin: '', billingAddress: '', budget: '', stayMonths: '', hrEmail: '', hrName: '' });
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
+  const [billing, setBilling] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   const create = async (e: React.FormEvent) => {
@@ -56,17 +58,21 @@ export function CompaniesPanel({ run }: { run: Runner }) {
           <table className="w-full text-sm">
             <thead><tr className="border-b border-line text-left text-xs text-muted">
               <th className="px-4 py-2.5 font-medium">Company</th><th className="px-4 py-2.5 font-medium">People moving</th>
-              <th className="px-4 py-2.5 font-medium">Active members</th><th className="px-4 py-2.5 font-medium">Invites pending</th><th className="px-4 py-2.5 font-medium">Since</th>
+              <th className="px-4 py-2.5 font-medium">Active members</th><th className="px-4 py-2.5 font-medium">Invites pending</th><th className="px-4 py-2.5 font-medium">Since</th><th />
             </tr></thead>
             <tbody>
               {list.data.map((o) => (
-                <tr key={o.id} className="border-b border-line last:border-0">
+                <React.Fragment key={o.id}>
+                <tr className="border-b border-line last:border-0">
                   <td className="px-4 py-3"><span className="block text-ink">{o.name}</span>{o.gstin && <span className="block font-mono text-xs text-muted">{o.gstin}</span>}</td>
                   <td className="px-4 py-3 text-ink">{o.employees}</td>
                   <td className="px-4 py-3 text-ink">{o.members}</td>
                   <td className="px-4 py-3 text-ink">{o.pending}</td>
                   <td className="px-4 py-3 text-muted">{shortDate(o.created_at)}</td>
+                  <td className="px-4 py-3 text-right"><button type="button" className="text-brand hover:underline cursor-pointer" onClick={() => setBilling(billing === o.id ? null : o.id)}>{billing === o.id ? 'Close' : 'Billing'}</button></td>
                 </tr>
+                {billing === o.id && <tr><td colSpan={6} className="p-0"><CompanyBilling orgId={o.id} run={run} /></td></tr>}
+                </React.Fragment>
               ))}
             </tbody>
           </table>

@@ -148,3 +148,63 @@ export const listOrganizations = defineAction(
     return (data ?? []) as unknown as { id: string; name: string; gstin: string | null; status: string; members: number; employees: number; pending: number; created_at: string }[]
   }
 )
+
+// ---------------------------------------------------------------------------
+// Company billing (migration 043)
+// ---------------------------------------------------------------------------
+
+export interface OrgInvoice { id: string; invoice_no: string; period_end: string; subtotal_paise: number; gst_paise: number; total_paise: number; status: 'issued' | 'paid' | 'void'; due_date: string; payment_ref: string | null; issued_at: string; paid_at: string | null }
+export interface OrgCharge { id: string; description: string; amount_paise: number; gst_rate_bp: number; charge_date: string; invoice_id: string | null; case_id: string | null }
+
+/** HR and staff: the company's invoices and charges (Row Level Security limits it to them). */
+export const getOrgBilling = defineAction(
+  { name: 'getOrgBilling', input: z.object({ orgId: Id }) },
+  async ({ orgId }, { db }) => {
+    const [{ data: invoices, error }, { data: charges }] = await Promise.all([
+      db.from('org_invoices').select('id, invoice_no, period_end, subtotal_paise, gst_paise, total_paise, status, due_date, payment_ref, issued_at, paid_at').eq('org_id', orgId).order('issued_at', { ascending: false }),
+      db.from('org_charges').select('id, description, amount_paise, gst_rate_bp, charge_date, invoice_id, case_id').eq('org_id', orgId).order('charge_date', { ascending: false }).limit(200),
+    ])
+    if (error) throw error
+    return { invoices: (invoices ?? []) as OrgInvoice[], charges: (charges ?? []) as OrgCharge[] }
+  }
+)
+
+export const addOrgCharge = defineAction(
+  {
+    name: 'addOrgCharge',
+    access: 'staff',
+    input: z.object({ orgId: Id, description: z.string().trim().min(3).max(200), amountRupees: z.number().min(1).max(10_000_000), gstRateBp: z.union([z.literal(0), z.literal(500), z.literal(1200), z.literal(1800)]), date: z.string().date().optional() }),
+  },
+  async ({ orgId, description, amountRupees, gstRateBp, date }, { db }) => {
+    const { data, error } = await db.rpc('staff_add_org_charge', { p_org: orgId, p_description: description, p_amount_paise: Math.round(amountRupees * 100), p_gst_rate_bp: gstRateBp, p_date: (date ?? null) as string })
+    if (error) throw error
+    return { id: data as unknown as string }
+  }
+)
+
+export const removeOrgCharge = defineAction(
+  { name: 'removeOrgCharge', access: 'staff', input: z.object({ chargeId: Id }) },
+  async ({ chargeId }, { db }) => {
+    const { error } = await db.rpc('staff_remove_org_charge', { p_charge: chargeId })
+    if (error) throw error
+    return { removed: true }
+  }
+)
+
+export const issueOrgInvoice = defineAction(
+  { name: 'issueOrgInvoice', access: 'admin', input: z.object({ orgId: Id, periodEnd: z.string().date(), dueDays: z.number().int().min(0).max(90).default(15) }) },
+  async ({ orgId, periodEnd, dueDays }, { db }) => {
+    const { data, error } = await db.rpc('admin_issue_org_invoice', { p_org: orgId, p_period_end: periodEnd, p_due_days: dueDays })
+    if (error) throw error
+    return { id: data as unknown as string }
+  }
+)
+
+export const setOrgInvoice = defineAction(
+  { name: 'setOrgInvoice', access: 'admin', input: z.object({ invoiceId: Id, status: z.enum(['paid', 'void']), reference: z.string().trim().max(60).optional() }) },
+  async ({ invoiceId, status, reference }, { db }) => {
+    const { error } = await db.rpc('admin_set_org_invoice', { p_invoice: invoiceId, p_status: status, p_ref: reference ?? '' })
+    if (error) throw error
+    return { status }
+  }
+)

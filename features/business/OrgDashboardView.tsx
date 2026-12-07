@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { Check, Mail, UserPlus } from 'lucide-react';
-import { getOrgDashboard, inviteOrgMember, removeOrgMember, updateOrgMember, type OrgMember } from '@/actions/business.actions';
+import { getOrgBilling, getOrgDashboard, inviteOrgMember, removeOrgMember, updateOrgMember, type OrgMember } from '@/actions/business.actions';
+import { formatRupees } from '@/lib/billing';
 import { useServerData } from '@/hooks/useServerData';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -96,6 +97,8 @@ export function OrgDashboardView({ orgId, initial }: { orgId: string; initial: A
         )}
       </section>
 
+      <Invoices orgId={orgId} />
+
       <section className="space-y-2">
         <h2 className="text-base font-semibold text-ink">HR team</h2>
         <ul className="divide-y divide-line rounded-xl border border-line bg-white text-sm">
@@ -147,5 +150,29 @@ function MemberRow({ m, onChanged, busy, setBusy }: { m: OrgMember; onChanged: (
       )}
       {error && <div className="mt-2"><FormAlert>{error}</FormAlert></div>}
     </li>
+  );
+}
+
+/** The company's monthly invoices (migration 043). */
+function Invoices({ orgId }: { orgId: string }) {
+  const billing = useServerData(() => getOrgBilling({ orgId }), [orgId]);
+  const inv = (billing.data?.invoices ?? []).filter((i) => i.status !== 'void');
+  const open = (billing.data?.charges ?? []).filter((c) => !c.invoice_id);
+  if (!inv.length && !open.length) return null;
+  return (
+    <section className="space-y-2">
+      <h2 className="text-base font-semibold text-ink">Invoices</h2>
+      <ul className="divide-y divide-line rounded-xl border border-line bg-white text-sm">
+        {inv.map((i) => (
+          <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+            <span className="flex-1"><span className="block font-mono text-ink">{i.invoice_no}</span><span className="block text-xs text-muted">Up to {shortDate(i.period_end)} · due {shortDate(i.due_date)}</span></span>
+            <span className="text-ink">{formatRupees(i.total_paise)}</span>
+            <Badge tone={i.status === 'paid' ? 'brand' : 'warn'}>{i.status === 'paid' ? 'Paid' : 'Due'}</Badge>
+            <a href={`/company-invoice/${i.id}`} target="_blank" rel="noopener" className="text-brand hover:underline">View</a>
+          </li>
+        ))}
+      </ul>
+      {open.length > 0 && <p className="text-xs text-muted">{open.length} item{open.length === 1 ? '' : 's'} ({formatRupees(open.reduce((s, c) => s + c.amount_paise, 0))}) will be on the next invoice.</p>}
+    </section>
   );
 }
