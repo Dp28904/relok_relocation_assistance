@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Briefcase, Mail, Phone } from 'lucide-react';
 import { listRelocationRequests, updateRelocationRequest } from '@/actions/relocation.actions';
+import { openCase } from '@/actions/cases.actions';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { FormAlert, inputClasses, selectClasses } from '@/components/ui/Input';
@@ -130,6 +131,14 @@ function LeadCard({ lead, run, onChanged }: { lead: RelocationLead; run: Runner;
           className={`${inputClasses} h-auto py-2`}
         />
         <Button size="sm" fullWidth={false} isLoading={busy} disabled={!dirty} onClick={save}>Save</Button>
+      </div>
+      <div className="mt-2 flex justify-end">
+        <Button size="sm" variant="secondary" fullWidth={false} onClick={async () => {
+          setError('');
+          const res = await openCase({ title: `${lead.contact_name}: move${lead.workplace ? ` to ${lead.workplace}` : ''}`.slice(0, 120), leadId: lead.id });
+          if (res.success) window.location.href = `/cases/${res.data.id}`;
+          else setError(res.error);
+        }}>Open a move tracker</Button>
       </div>
       {error && <div className="mt-2"><FormAlert>{error}</FormAlert></div>}
     </li>

@@ -296,6 +296,72 @@ export type Database = {
           },
         ];
       };
+      case_comments: {
+        Row: {
+          author_id: string | null;
+          body: string;
+          case_id: string;
+          created_at: string;
+          id: number;
+        };
+        Insert: {
+          author_id?: string | null;
+          body: string;
+          case_id: string;
+          created_at?: string;
+          id?: number;
+        };
+        Update: {
+          author_id?: string | null;
+          body?: string;
+          case_id?: string;
+          created_at?: string;
+          id?: number;
+        };
+        Relationships: [];
+      };
+      case_tasks: {
+        Row: {
+          case_id: string;
+          done_at: string | null;
+          due_date: string | null;
+          id: string;
+          kind: string;
+          notes: string | null;
+          owner: string;
+          sort: number;
+          status: string;
+          title: string;
+          updated_at: string;
+        };
+        Insert: {
+          case_id: string;
+          done_at?: string | null;
+          due_date?: string | null;
+          id?: string;
+          kind: string;
+          notes?: string | null;
+          owner?: string;
+          sort?: number;
+          status?: string;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          case_id?: string;
+          done_at?: string | null;
+          due_date?: string | null;
+          id?: string;
+          kind?: string;
+          notes?: string | null;
+          owner?: string;
+          sort?: number;
+          status?: string;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       conversation_participants: {
         Row: {
           conversation_id: string;
@@ -1427,6 +1493,57 @@ export type Database = {
         };
         Relationships: [];
       };
+      relocation_cases: {
+        Row: {
+          arrival_date: string | null;
+          budget_monthly: number | null;
+          coordinator_id: string | null;
+          created_at: string;
+          created_by: string | null;
+          employee_id: string | null;
+          id: string;
+          lead_id: string | null;
+          org_id: string | null;
+          org_member_id: string | null;
+          stage: string;
+          title: string;
+          updated_at: string;
+          workplace: string | null;
+        };
+        Insert: {
+          arrival_date?: string | null;
+          budget_monthly?: number | null;
+          coordinator_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          employee_id?: string | null;
+          id?: string;
+          lead_id?: string | null;
+          org_id?: string | null;
+          org_member_id?: string | null;
+          stage?: string;
+          title: string;
+          updated_at?: string;
+          workplace?: string | null;
+        };
+        Update: {
+          arrival_date?: string | null;
+          budget_monthly?: number | null;
+          coordinator_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          employee_id?: string | null;
+          id?: string;
+          lead_id?: string | null;
+          org_id?: string | null;
+          org_member_id?: string | null;
+          stage?: string;
+          title?: string;
+          updated_at?: string;
+          workplace?: string | null;
+        };
+        Relationships: [];
+      };
       reports: {
         Row: {
           created_at: string;
@@ -1822,6 +1939,13 @@ export type Database = {
       feature_on: { Args: { p_name: string }; Returns: boolean };
       chat_contact_filtered: { Args: { p_conversation: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      add_case_comment: { Args: { p_case: string; p_body: string }; Returns: undefined };
+      add_case_task: { Args: { p_case: string; p_title: string; p_owner?: string; p_due?: string }; Returns: string };
+      case_role: { Args: { p_case: string }; Returns: string };
+      my_cases: { Args: Record<PropertyKey, never>; Returns: Json[] };
+      set_case_stage: { Args: { p_case: string; p_stage: string; p_coordinator?: string }; Returns: undefined };
+      staff_open_case: { Args: { p_title: string; p_lead?: string; p_org_member?: string; p_arrival?: string; p_services?: string[] }; Returns: string };
+      update_case_task: { Args: { p_task: string; p_status: string; p_notes?: string; p_due?: string; p_owner?: string }; Returns: undefined };
       admin_create_organization: { Args: { p_name: string; p_gstin: string; p_billing_address: string; p_budget: number; p_stay_months: number; p_hr_email: string; p_hr_name: string }; Returns: Json };
       admin_list_organizations: { Args: Record<PropertyKey, never>; Returns: Json[] };
       is_org_hr: { Args: { p_org: string }; Returns: boolean };
