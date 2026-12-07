@@ -62,6 +62,14 @@ export async function GET(request: Request) {
   if (expired.error) console.error('[cron:listing-freshness] order expiry failed:', expired.error.message);
   if (purge.error) console.error('[cron:listing-freshness] lead purge failed:', purge.error.message);
 
+  // Verification documents (migration 045): delete files 90 days after the decision.
+  const docs = await createAdminClient().rpc('purge_verification_documents');
+  if (docs.error) console.error('[cron:listing-freshness] document purge failed:', docs.error.message);
+  else if ((docs.data as string[] | null)?.length) {
+    const { error } = await createAdminClient().storage.from('documents').remove(docs.data as string[]);
+    if (error) console.error('[cron:listing-freshness] removing document files failed:', error.message);
+  }
+
   // Agreements (migration 039): renewal reminders 30 days before the end; police registration still to do.
   const reminders = await createAdminClient().rpc('run_agreement_reminders');
   let agreementEmails = 0;

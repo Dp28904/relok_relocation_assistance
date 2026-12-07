@@ -15,18 +15,19 @@
 
 import { createClient } from '@/lib/supabase/client'
 
-export type Bucket = 'avatars' | 'property-images' | 'handover'
+export type Bucket = 'avatars' | 'property-images' | 'handover' | 'documents'
 
 // Must match file_size_limit in migration 007.
 const MAX_BYTES: Record<Bucket, number> = {
   avatars: 5 * 1024 * 1024,
   'property-images': 10 * 1024 * 1024,
   handover: 8 * 1024 * 1024, // migration 039, private
+  documents: 10 * 1024 * 1024, // migration 045, private
 }
 
 // Longest side after resizing. Phone photos are 4000+ px; 1920 is sharp on any
 // screen and keeps each upload around half a megabyte.
-const MAX_EDGE: Record<Bucket, number> = { avatars: 800, 'property-images': 1920, handover: 1920 }
+const MAX_EDGE: Record<Bucket, number> = { avatars: 800, 'property-images': 1920, handover: 1920, documents: 2400 }
 
 const RAW_EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 
@@ -118,4 +119,21 @@ async function uploadToPath(bucket: Bucket, folder: string, file: File) {
     .upload(path, body, { contentType, cacheControl: '31536000', upsert: false })
   if (error) throw new Error(error.message)
   return { supabase, path }
+}
+
+/**
+ * Uploads a verification document (migration 045) to the PRIVATE 'documents' bucket and returns its path,
+ * "{userId}/{verificationId}/{uuid}.pdf|jpg". PDFs go up as they are; photos are resized like any image.
+ * Only staff can ever read these files.
+ */
+export async function uploadVerificationFile(userId: string, verificationId: string, file: File): Promise<string> {
+  const folder = `${userId}/${verificationId}`
+  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+    if (file.size > MAX_BYTES.documents) throw new Error('This PDF is over 10 MB.')
+    const path = `${folder}/${crypto.randomUUID()}.pdf`
+    const { error } = await createClient().storage.from('documents').upload(path, file, { contentType: 'application/pdf', upsert: false })
+    if (error) throw new Error(error.message)
+    return path
+  }
+  return (await uploadToPath('documents', folder, file)).path
 }

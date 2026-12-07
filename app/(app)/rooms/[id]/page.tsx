@@ -67,7 +67,12 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
   const data = await loadRoom((await params).id);
   if (!data) notFound();
   const { room, saved, viewerId, residents, address } = data;
-  const [visitsOpen, viewer] = await Promise.all([featureOn('visits'), getViewer()]);
+  const db = await createClient();
+  const [visitsOpen, viewer, ownerVerified, ownerIdVerified] = await Promise.all([
+    featureOn('visits'), getViewer(),
+    db.rpc('listing_owner_verified', { p_property: room.id }).then((r) => r.data === true),
+    db.rpc('is_verified', { p_user: room.owner_id, p_kind: 'identity' }).then((r) => r.data === true),
+  ]);
 
   const owner = one(room.owner);
   const gallery: { url: string; category: string | null }[] = [...(room.property_images ?? [])]
@@ -145,6 +150,12 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
               <Badge tone="brand">{kindName(room.details, room.gender_preference) || ROOM_TYPE[room.property_type] || room.property_type}</Badge>
               <Badge>Available {shortDate(room.available_from)}</Badge>
             </div>
+            {(ownerVerified || ownerIdVerified) && (
+              <p className="mt-3 flex flex-wrap gap-1.5">
+                {ownerVerified && <Badge tone="brand"><ShieldCheck className="size-3" aria-hidden /> Owner verified</Badge>}
+                {ownerIdVerified && <Badge tone="brand"><ShieldCheck className="size-3" aria-hidden /> ID verified</Badge>}
+              </p>
+            )}
             <h1 className="mt-3 text-2xl font-semibold tracking-tight text-ink">{room.title}</h1>
             <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
               <MapPin className="size-4" aria-hidden />

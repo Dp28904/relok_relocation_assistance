@@ -2015,6 +2015,95 @@ export type Database = {
         };
         Relationships: [];
       };
+      verification_documents: {
+        Row: {
+          created_at: string;
+          delete_after: string | null;
+          deleted_at: string | null;
+          id: string;
+          storage_path: string;
+          verification_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          delete_after?: string | null;
+          deleted_at?: string | null;
+          id?: string;
+          storage_path: string;
+          verification_id: string;
+        };
+        Update: {
+          created_at?: string;
+          delete_after?: string | null;
+          deleted_at?: string | null;
+          id?: string;
+          storage_path?: string;
+          verification_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "verification_documents_verification_id_fkey";
+            columns: ["verification_id"];
+            isOneToOne: false;
+            referencedRelation: "verifications";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      verifications: {
+        Row: {
+          created_at: string;
+          decided_at: string | null;
+          doc_type: string | null;
+          id: string;
+          kind: string;
+          masked_id_last4: string | null;
+          name_match: boolean | null;
+          property_id: string | null;
+          provider: string | null;
+          provider_ref: string | null;
+          reason: string | null;
+          reviewed_by: string | null;
+          status: string;
+          user_id: string;
+          verified_name: string | null;
+        };
+        Insert: {
+          created_at?: string;
+          decided_at?: string | null;
+          doc_type?: string | null;
+          id?: string;
+          kind: string;
+          masked_id_last4?: string | null;
+          name_match?: boolean | null;
+          property_id?: string | null;
+          provider?: string | null;
+          provider_ref?: string | null;
+          reason?: string | null;
+          reviewed_by?: string | null;
+          status?: string;
+          user_id: string;
+          verified_name?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          decided_at?: string | null;
+          doc_type?: string | null;
+          id?: string;
+          kind?: string;
+          masked_id_last4?: string | null;
+          name_match?: boolean | null;
+          property_id?: string | null;
+          provider?: string | null;
+          provider_ref?: string | null;
+          reason?: string | null;
+          reviewed_by?: string | null;
+          status?: string;
+          user_id?: string;
+          verified_name?: string | null;
+        };
+        Relationships: [];
+      };
       visits: {
         Row: {
           cancelled_by: string | null;
@@ -2139,6 +2228,15 @@ export type Database = {
       feature_on: { Args: { p_name: string }; Returns: boolean };
       chat_contact_filtered: { Args: { p_conversation: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      attach_verification_document: { Args: { p_verification: string; p_path: string }; Returns: undefined };
+      is_verified: { Args: { p_user: string; p_kind: string }; Returns: boolean };
+      listing_owner_verified: { Args: { p_property: string }; Returns: boolean };
+      purge_verification_documents: { Args: Record<PropertyKey, never>; Returns: string[] };
+      record_identity_result: { Args: { p_user: string; p_provider: string; p_ref: string; p_name: string; p_last4: string }; Returns: Json };
+      staff_decide_verification: { Args: { p_verification: string; p_approve: boolean; p_reason?: string }; Returns: Json };
+      staff_open_verification_document: { Args: { p_document: string }; Returns: string };
+      staff_verification_queue: { Args: Record<PropertyKey, never>; Returns: Json[] };
+      start_document_check: { Args: { p_kind: string; p_doc_type: string; p_property?: string }; Returns: string };
       admin_issue_org_invoice: { Args: { p_org: string; p_period_end: string; p_due_days?: number }; Returns: string };
       admin_set_org_invoice: { Args: { p_invoice: string; p_status: string; p_ref?: string }; Returns: undefined };
       staff_add_org_charge: { Args: { p_org: string; p_description: string; p_amount_paise: number; p_gst_rate_bp?: number; p_case?: string; p_date?: string }; Returns: string };
