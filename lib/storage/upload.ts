@@ -15,17 +15,18 @@
 
 import { createClient } from '@/lib/supabase/client'
 
-export type Bucket = 'avatars' | 'property-images'
+export type Bucket = 'avatars' | 'property-images' | 'handover'
 
 // Must match file_size_limit in migration 007.
 const MAX_BYTES: Record<Bucket, number> = {
   avatars: 5 * 1024 * 1024,
   'property-images': 10 * 1024 * 1024,
+  handover: 8 * 1024 * 1024, // migration 039, private
 }
 
 // Longest side after resizing. Phone photos are 4000+ px; 1920 is sharp on any
 // screen and keeps each upload around half a megabyte.
-const MAX_EDGE: Record<Bucket, number> = { avatars: 800, 'property-images': 1920 }
+const MAX_EDGE: Record<Bucket, number> = { avatars: 800, 'property-images': 1920, handover: 1920 }
 
 const RAW_EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 
@@ -76,6 +77,19 @@ export function looksLikeImage(file: File) {
  * name, so a crafted name can't change the storage path.
  */
 export async function uploadImage(bucket: Bucket, folder: string, file: File): Promise<string> {
+  const { supabase, path } = await uploadToPath(bucket, folder, file)
+  return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl
+}
+
+/**
+ * Uploads a photo to the PRIVATE handover bucket (migration 039) and returns its storage path,
+ * "{agreementId}/{uuid}.jpg". It is only ever shown through short-lived signed URLs.
+ */
+export async function uploadHandoverPhoto(agreementId: string, file: File): Promise<string> {
+  return (await uploadToPath('handover', agreementId, file)).path
+}
+
+async function uploadToPath(bucket: Bucket, folder: string, file: File) {
   if (!looksLikeImage(file)) throw new Error('That file is not a photo.')
 
   let body: Blob | null = await toJpeg(file, MAX_EDGE[bucket])
@@ -103,6 +117,5 @@ export async function uploadImage(bucket: Bucket, folder: string, file: File): P
     .from(bucket)
     .upload(path, body, { contentType, cacheControl: '31536000', upsert: false })
   if (error) throw new Error(error.message)
-
-  return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl
+  return { supabase, path }
 }

@@ -8,6 +8,7 @@ import {
   updateAgreementTerms, waiveAgreementFee, type AgreementView,
 } from '@/actions/agreements.actions';
 import { useServerData } from '@/hooks/useServerData';
+import { AfterSigning } from './AfterSigning';
 import { payOnline } from '@/lib/payments/checkout-client';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -158,9 +159,10 @@ export function DealRoom({ id, initial, canPayOnline, canSign }: {
       {a.status === 'signed' && (
         <section className="rounded-xl border border-brand/30 bg-brand-soft/40 p-4 text-sm">
           <h2 className="font-semibold text-ink">Signed by both of you{a.signed_at ? ` on ${shortDate(a.signed_at)}` : ''}</h2>
-          <p className="mt-1 text-body">You can now share phone numbers in your Relok chat. Next: tenant police registration within the time the police set.</p>
+          <p className="mt-1 text-body">You can now share phone numbers in your Relok chat. Next: tenant police registration and the move-in record.</p>
         </section>
       )}
+      {a.status === 'signed' && <AfterSigning id={a.id} role={a.myRole} terms={a.terms} otherName={otherName} />}
 
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <Link href={`/agreement-document/${a.id}`} target="_blank" className="inline-flex items-center gap-1.5 text-brand hover:underline">

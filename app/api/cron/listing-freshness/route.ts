@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { listingPausedEmail, listingReminderEmail, sendEmail } from '@/lib/email';
+import { agreementReminderEmail, listingPausedEmail, listingReminderEmail, sendEmail, siteUrl } from '@/lib/email';
 import { secretMatches } from '@/lib/security/secret';
 import { EXPIRE_DAYS, REMIND_DAYS } from '@/lib/listing-freshness';
 
@@ -62,5 +62,21 @@ export async function GET(request: Request) {
   if (expired.error) console.error('[cron:listing-freshness] order expiry failed:', expired.error.message);
   if (purge.error) console.error('[cron:listing-freshness] lead purge failed:', purge.error.message);
 
-  return NextResponse.json({ paused: result.expired.length, reminded: result.reminded.length, emailed: sent, leadsPurged: purge.data ?? 0, ordersExpired: expired.data ?? 0, featuredCleared: unfeatured.data ?? 0 });
+  // Agreements (migration 039): renewal reminders 30 days before the end; police registration still to do.
+  const reminders = await createAdminClient().rpc('run_agreement_reminders');
+  let agreementEmails = 0;
+  if (reminders.error) console.error('[cron:listing-freshness] agreement reminders failed:', reminders.error.message);
+  else {
+    const r = reminders.data as unknown as { renewals: { id: string; title: string | null; ends: string; emails: string[] | null }[]; police: { id: string; title: string | null; email: string | null }[] };
+    const mails = [
+      ...r.renewals.flatMap((x) => (x.emails ?? []).map((to) => agreementReminderEmail({ to, kind: 'renewal', listingTitle: x.title ?? 'your place', ends: x.ends, href: `${siteUrl()}/agreements/${x.id}` }))),
+      ...r.police.filter((x) => x.email).map((x) => agreementReminderEmail({ to: x.email!, kind: 'police', listingTitle: x.title ?? 'your place', href: `${siteUrl()}/agreements/${x.id}` })),
+    ].slice(0, 300);
+    for (let i = 0; i < mails.length; i += 10) {
+      const settled = await Promise.allSettled(mails.slice(i, i + 10).map((m) => sendEmail(m)));
+      agreementEmails += settled.filter((s) => s.status === 'fulfilled' && s.value).length;
+    }
+  }
+
+  return NextResponse.json({ agreementEmails, paused: result.expired.length, reminded: result.reminded.length, emailed: sent, leadsPurged: purge.data ?? 0, ordersExpired: expired.data ?? 0, featuredCleared: unfeatured.data ?? 0 });
 }

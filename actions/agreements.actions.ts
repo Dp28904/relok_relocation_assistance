@@ -240,3 +240,92 @@ export const waiveAgreementFee = defineAction(
     return { waived: true }
   }
 )
+
+// ---------------------------------------------------------------------------
+// After signing (migration 039): police registration, handover records, renewal.
+// ---------------------------------------------------------------------------
+
+export interface HandoverView {
+  id: string
+  kind: 'move_in' | 'move_out'
+  readings: { electricity?: number; water?: number; gas?: number }
+  notes: string | null
+  photos: { path: string; url: string | null }[]
+  writtenByMe: boolean
+  confirmed: boolean
+  confirmed_at: string | null
+}
+
+export const getAfterSigning = defineAction(
+  { name: 'getAfterSigning', input: z.object({ id: Id }) },
+  async ({ id }, { db, user }) => {
+    const [{ data: police }, { data: reports }] = await Promise.all([
+      db.from('police_registrations').select('status, reference, submitted_at, acknowledged_at').eq('agreement_id', id).maybeSingle(),
+      db.from('handover_reports').select('id, kind, readings, notes, photos, created_by, confirmed_at').eq('agreement_id', id),
+    ])
+    const paths = (reports ?? []).flatMap((r) => r.photos)
+    // Short-lived links, made with the member's own session: storage Row Level Security checks they are a party.
+    const signed = paths.length ? (await db.storage.from('handover').createSignedUrls(paths, 600)).data ?? [] : []
+    const urlOf = new Map(signed.map((s) => [s.path, s.signedUrl]))
+    const handover: HandoverView[] = (reports ?? []).map((r) => ({
+      id: r.id,
+      kind: r.kind as HandoverView['kind'],
+      readings: r.readings as HandoverView['readings'],
+      notes: r.notes,
+      photos: r.photos.map((p) => ({ path: p, url: urlOf.get(p) ?? null })),
+      writtenByMe: r.created_by === user.id,
+      confirmed: !!r.confirmed_at,
+      confirmed_at: r.confirmed_at,
+    }))
+    return { police, handover }
+  }
+)
+
+export const setPoliceStatus = defineAction(
+  { name: 'setPoliceStatus', input: z.object({ id: Id, status: z.enum(['todo', 'submitted', 'acknowledged']), reference: z.string().trim().max(60).optional() }) },
+  async ({ id, status, reference }, { db }) => {
+    const { error } = await db.rpc('set_police_status', { p_agreement: id, p_status: status, p_reference: reference })
+    if (error) throw error
+    return { status }
+  }
+)
+
+export const saveHandover = defineAction(
+  {
+    name: 'saveHandover',
+    input: z.object({
+      id: Id,
+      kind: z.enum(['move_in', 'move_out']),
+      readings: z.object({ electricity: z.number().min(0).max(1e9).optional(), water: z.number().min(0).max(1e9).optional(), gas: z.number().min(0).max(1e9).optional() }),
+      notes: z.string().trim().max(3000).optional(),
+      photos: z.array(z.string().max(120)).max(30),
+    }),
+    rateLimit: (_i, { user }) => [{ key: `handover:${user!.id}`, max: 60, windowSeconds: HOUR }],
+  },
+  async ({ id, kind, readings, notes, photos }, { db }) => {
+    const clean = Object.fromEntries(Object.entries(readings).filter(([, v]) => typeof v === 'number'))
+    const { data, error } = await db.rpc('save_handover_report', { p_agreement: id, p_kind: kind, p_readings: clean, p_notes: notes ?? '', p_photos: photos })
+    if (error) throw error
+    return { id: data as unknown as string }
+  }
+)
+
+export const confirmHandover = defineAction(
+  { name: 'confirmHandover', input: z.object({ reportId: Id }) },
+  async ({ reportId }, { db }) => {
+    const { error } = await db.rpc('confirm_handover_report', { p_report: reportId })
+    if (error) throw error
+    return { confirmed: true }
+  }
+)
+
+export const renewAgreement = defineAction(
+  { name: 'renewAgreement', input: z.object({ id: Id }), rateLimit: (_i, { user }) => [{ key: `agreement:renew:${user!.id}`, max: 10, windowSeconds: HOUR }] },
+  async ({ id }, { db, user }) => {
+    const { data, error } = await db.rpc('renew_agreement', { p_agreement: id })
+    if (error) throw error
+    const newId = data as unknown as string
+    notifyOther(await loadAgreement(db, newId, user.id, false), user.id, 'started')
+    return { id: newId }
+  }
+)

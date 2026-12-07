@@ -116,6 +116,8 @@ export type Database = {
           locked_at: string | null;
           owner_id: string | null;
           property_id: string | null;
+          renewal_reminded_at: string | null;
+          renewed_from: string | null;
           ready_at: string | null;
           signed_at: string | null;
           status: string;
@@ -138,6 +140,8 @@ export type Database = {
           locked_at?: string | null;
           owner_id?: string | null;
           property_id?: string | null;
+          renewal_reminded_at?: string | null;
+          renewed_from?: string | null;
           ready_at?: string | null;
           signed_at?: string | null;
           status?: string;
@@ -160,6 +164,8 @@ export type Database = {
           locked_at?: string | null;
           owner_id?: string | null;
           property_id?: string | null;
+          renewal_reminded_at?: string | null;
+          renewed_from?: string | null;
           ready_at?: string | null;
           signed_at?: string | null;
           status?: string;
@@ -405,6 +411,48 @@ export type Database = {
           user_id?: string;
           valid_from?: string;
           valid_until?: string;
+        };
+        Relationships: [];
+      };
+      handover_reports: {
+        Row: {
+          agreement_id: string;
+          confirmed_at: string | null;
+          confirmed_by: string | null;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          kind: string;
+          notes: string | null;
+          photos: string[];
+          readings: Json;
+          updated_at: string;
+        };
+        Insert: {
+          agreement_id: string;
+          confirmed_at?: string | null;
+          confirmed_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          kind: string;
+          notes?: string | null;
+          photos?: string[];
+          readings?: Json;
+          updated_at?: string;
+        };
+        Update: {
+          agreement_id?: string;
+          confirmed_at?: string | null;
+          confirmed_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          kind?: string;
+          notes?: string | null;
+          photos?: string[];
+          readings?: Json;
+          updated_at?: string;
         };
         Relationships: [];
       };
@@ -850,6 +898,39 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      police_registrations: {
+        Row: {
+          acknowledged_at: string | null;
+          agreement_id: string;
+          created_at: string;
+          reference: string | null;
+          reminded_at: string | null;
+          status: string;
+          submitted_at: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          acknowledged_at?: string | null;
+          agreement_id: string;
+          created_at?: string;
+          reference?: string | null;
+          reminded_at?: string | null;
+          status?: string;
+          submitted_at?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          acknowledged_at?: string | null;
+          agreement_id?: string;
+          created_at?: string;
+          reference?: string | null;
+          reminded_at?: string | null;
+          status?: string;
+          submitted_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
       products: {
         Row: {
@@ -1645,6 +1726,12 @@ export type Database = {
       feature_on: { Args: { p_name: string }; Returns: boolean };
       chat_contact_filtered: { Args: { p_conversation: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      confirm_handover_report: { Args: { p_report: string }; Returns: undefined };
+      handover_folder_ok: { Args: { p_name: string }; Returns: boolean };
+      renew_agreement: { Args: { p_agreement: string }; Returns: string };
+      run_agreement_reminders: { Args: Record<PropertyKey, never>; Returns: Json };
+      save_handover_report: { Args: { p_agreement: string; p_kind: string; p_readings: Json; p_notes: string; p_photos: string[] }; Returns: string };
+      set_police_status: { Args: { p_agreement: string; p_status: string; p_reference?: string }; Returns: undefined };
       accept_agreement_terms: { Args: { p_agreement: string; p_hash: string }; Returns: string };
       admin_waive_agreement_fee: { Args: { p_agreement: string; p_note: string }; Returns: undefined };
       cancel_agreement: { Args: { p_agreement: string; p_note?: string }; Returns: undefined };

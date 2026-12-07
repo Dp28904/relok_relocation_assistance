@@ -319,3 +319,20 @@ export function agreementUpdateEmail(opts: {
   }[opts.kind]
   return layout({ to: opts.to, subject: copy[0], lines: [copy[1]], button: { label: copy[2], href: opts.href } })
 }
+
+/** Daily job (migration 039): the agreement ends soon, or the police registration is still to do. */
+export function agreementReminderEmail(opts: { to: string; kind: 'renewal' | 'police'; listingTitle: string; href: string; ends?: string }): Email {
+  return opts.kind === 'renewal'
+    ? layout({
+        to: opts.to,
+        subject: `Your rent agreement for ${opts.listingTitle} ends soon`,
+        lines: [`The agreement for "${opts.listingTitle}" ends on ${opts.ends}. If you are staying on, renew it on Relok: the terms carry over and you both sign online again.`],
+        button: { label: 'Renew the agreement', href: opts.href },
+      })
+    : layout({
+        to: opts.to,
+        subject: `Tenant police registration for ${opts.listingTitle}`,
+        lines: [`The tenant registration for "${opts.listingTitle}" is still marked as not done. Registering your tenant with the Gujarat Police is required. Relok has the details ready for you.`],
+        button: { label: 'Open the checklist', href: opts.href },
+      })
+}
