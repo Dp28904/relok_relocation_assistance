@@ -386,6 +386,8 @@ SQL
 
 echo "Adding more people, places of every kind and conversations…"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f scripts/seed-demo-more.sql
+# Demo data for the features built in MASTER_PLAN.md phases 1-5 (visits, agreements, companies, brokers, plans…).
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f scripts/seed-demo-features.sql
 
 echo "Uploading sample photos (needs internet; takes a minute)…"
 DATABASE_URL="$DATABASE_URL" node scripts/seed-demo-photos.mjs
