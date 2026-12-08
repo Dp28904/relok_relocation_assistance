@@ -112,7 +112,7 @@ sent and checked by **Supabase Auth**; the number is stored on the account only 
 3. **Before SMS works, for testing**: in the same Phone settings, add *test phone numbers* with fixed codes (for example
    `919000099999` → `123456`). No SMS is sent for them.
 4. **Development only**: `PHONE_TEST_MODE=on` makes the app accept the code `123456` for any number without sending an
-   SMS (the e2e suite uses it). It is ignored on the Vercel production deployment and must never be set for real users.
+   SMS (the e2e suite uses it). It is ignored on any production server (`lib/test-shortcuts.ts`: only development, Vercel Preview and a local build on http://localhost allow it) and must never be set for real users.
 
 Existing accounts without a verified number are asked for one on their next visit. To change a number: Profile →
 Mobile number → Change number (the old number stays until the new one is verified).
@@ -168,7 +168,7 @@ Code and automated checks (all green at the time this was written):
 
 Things only you can do:
 - [ ] Production Supabase project created; secrets rotated (§0)
-- [ ] All 25 migrations applied; access-token hook enabled; Realtime on; TOTP enabled (Authentication → Multi-factor)
+- [ ] Every migration in `supabase/migrations` applied (001 → 048 at the time of writing); access-token hook enabled; Realtime on; TOTP enabled (Authentication → Multi-factor)
 - [ ] SECURITY.md §5 dashboard checklist done (confirm email, CAPTCHA, redirect URLs …)
 - [ ] Environment variables set, including the legal details and `CRON_SECRET`
 - [ ] **Terms and Privacy reviewed by a lawyer.** They are drafts that follow the DPDP Act and IT Rules but are not legal advice

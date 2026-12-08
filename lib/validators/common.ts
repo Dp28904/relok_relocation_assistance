@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { CITIES } from '@/lib/cities'
 import { todayInIndia } from '@/lib/utils/dates'
+import { hasContactDetails } from '@/lib/contact-filter'
 
 export const Id = z.string().uuid('Invalid id')
 
@@ -60,3 +61,11 @@ export const NoInput = z.void()
 export const SafePath = z
   .string()
   .regex(/^\/(?![\/\\])[A-Za-z0-9\-._~/?=&%]*$/, 'Invalid redirect path')
+
+/**
+ * Text everyone can read (listings, profiles) must not carry phone numbers, emails or WhatsApp/Telegram links:
+ * people reach each other through Relok chat. The database hides them anyway (migration 048); this refusal tells
+ * the writer why before saving, instead of their text changing silently.
+ */
+export const NO_CONTACTS_MESSAGE = 'Please remove phone numbers, emails and WhatsApp links. People contact you through Relok chat.'
+export const noContactDetails = (s: string | undefined) => !s || !hasContactDetails(s)

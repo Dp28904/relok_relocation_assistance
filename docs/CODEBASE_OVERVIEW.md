@@ -65,7 +65,7 @@ lib/
   supabase/                   browser, server, admin (service role), proxy helper
   security/                   rate limiting, client IP
   cities.ts, listing-options.ts, slug.ts, format.ts, email.ts, env.ts, legal.ts
-supabase/migrations/          001 → 026, run in order
+supabase/migrations/          001 → 048, run in order
 supabase/tests/               Database behaviour and security tests
 tests/                        Unit tests
 scripts/                      seed-demo.sh, gen-db-types.sh, smoke.mjs

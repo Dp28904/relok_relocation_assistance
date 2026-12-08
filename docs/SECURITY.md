@@ -142,7 +142,7 @@ These can't be set from code. Without them, the direct-API path (§1) is weaker 
 - [ ] **Site URL** = production URL. **Redirect URLs**: only `https://<your-domain>/**` (and `http://localhost:3000/**` in the dev project). No wildcard domains.
 
 **Database**
-- [ ] Apply **every** migration in `supabase/migrations`, in order (001 → 026).
+- [ ] Apply **every** migration in `supabase/migrations`, in order (001 → 048 at the time of writing; always the full folder).
 - [ ] **Realtime** enabled for the project (migration 020 adds `messages` to the publication).
 - [ ] After deploying, set the webhook (see DEPLOYMENT.md §4): `insert into private.app_settings …`.
 - [ ] **Network restrictions**: restrict direct Postgres connections to your IPs (the app uses the HTTP API, not direct connections).

@@ -3,6 +3,7 @@
 // (KYC_PROVIDER=stub, refused on the production deployment) lets the flow be built and tested. Either way only the
 // result is stored: the name, whether it matches the profile, and the last 4 digits. Never the Aadhaar number.
 import 'server-only'
+import { testShortcutsAllowed } from '@/lib/test-shortcuts'
 
-export const kycStubAllowed = () => process.env.KYC_PROVIDER === 'stub' && process.env.VERCEL_ENV !== 'production'
+export const kycStubAllowed = () => process.env.KYC_PROVIDER === 'stub' && testShortcutsAllowed()
 export const kycProvider = (): 'stub' | 'digilocker' | null => (kycStubAllowed() ? 'stub' : null)

@@ -1,7 +1,7 @@
 // lib/validators/schemas.ts
 import { z } from 'zod'
 import { CITIES } from '@/lib/cities'
-import { FreeText } from '@/lib/validators/common'
+import { FreeText, NO_CONTACTS_MESSAGE, noContactDetails } from '@/lib/validators/common'
 import { ListingDetailsSchema } from '@/lib/validators/listing-details'
 
 /** Only cities Relok operates in (lib/cities.ts; also a database CHECK, migration 016). */
@@ -21,13 +21,14 @@ export const InquiryStatusSchema = z.enum(['new', 'contacted', 'closed'])
 
 // Profile
 export const ProfileSchema = z.object({
-  full_name: z.string().trim().min(1).max(100).refine((n) => !/[\u0000-\u001F\u007F<>]/.test(n), 'Name contains characters that are not allowed'),
-  bio: z.string().trim().max(500).optional(),
+  full_name: z.string().trim().min(1).max(100).refine((n) => !/[\u0000-\u001F\u007F<>]/.test(n), 'Name contains characters that are not allowed')
+    .refine(noContactDetails, NO_CONTACTS_MESSAGE),
+  bio: z.string().trim().max(500).refine(noContactDetails, NO_CONTACTS_MESSAGE).optional(),
   avatar_url: z.string().url().optional(),
   phone: z.string().trim().regex(/^\+?[0-9 ()-]{6,20}$/, 'Enter a valid phone number').optional(),
   date_of_birth: z.string().date().optional(),
   gender: GenderPreferenceSchema.optional(),
-  occupation: z.string().max(100).optional(),
+  occupation: z.string().max(100).refine(noContactDetails, NO_CONTACTS_MESSAGE).optional(),
   city: CitySchema,
   locality: z.string().max(100).optional(),
 })
@@ -66,8 +67,8 @@ export const HouseRulesSchema = z.object({
 // Text fields are free-form (see FreeText); numbers only have the limits the
 // database column can hold.
 export const PropertySchema = z.object({
-  title: FreeText(200),
-  description: FreeText(5000),
+  title: FreeText(200).refine(noContactDetails, NO_CONTACTS_MESSAGE),
+  description: FreeText(5000).refine(noContactDetails, NO_CONTACTS_MESSAGE),
   monthly_rent: z.number().int().min(1).max(10_000_000),
   security_deposit: z.number().int().min(0).max(100_000_000),
   maintenance_fee: z.number().int().min(0).max(10_000_000).optional(),

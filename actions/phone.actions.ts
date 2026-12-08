@@ -15,11 +15,12 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { invalidateViewer } from '@/lib/viewer'
 import { ValidationError } from '@/lib/errors'
 import { isOtp, normalizeIndianMobile } from '@/lib/phone'
+import { testShortcutsAllowed } from '@/lib/test-shortcuts'
 
 const MIN = 60
 const TEST_CODE = '123456'
 
-const testMode = () => process.env.PHONE_TEST_MODE === 'on' && process.env.VERCEL_ENV !== 'production'
+const testMode = () => process.env.PHONE_TEST_MODE === 'on' && testShortcutsAllowed()
 
 /** Supabase Auth's wording → something a member can act on. */
 function friendly(message: string): string {

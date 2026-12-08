@@ -4,6 +4,7 @@ import { getViewer } from '@/lib/viewer';
 import { homeFor } from '@/lib/home';
 import { SafePath } from '@/lib/validators/common';
 import { VerifyPhoneForm } from '@/features/phone/VerifyPhoneForm';
+import { testShortcutsAllowed } from '@/lib/test-shortcuts';
 
 export const metadata = { title: 'Verify your mobile number · Relok' };
 export const dynamic = 'force-dynamic';
@@ -22,5 +23,5 @@ export default async function VerifyPhonePage({ searchParams }: { searchParams: 
   // A verified member only stays here to change their number (Profile → Change number).
   if (viewer.phoneVerified && change !== '1') redirect(goTo);
 
-  return <VerifyPhoneForm next={change === '1' ? '/profile' : goTo} changing={viewer.phoneVerified} testMode={process.env.PHONE_TEST_MODE === 'on' && process.env.VERCEL_ENV !== 'production'} />;
+  return <VerifyPhoneForm next={change === '1' ? '/profile' : goTo} changing={viewer.phoneVerified} testMode={process.env.PHONE_TEST_MODE === 'on' && testShortcutsAllowed()} />;
 }

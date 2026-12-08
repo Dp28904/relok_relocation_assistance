@@ -4,9 +4,10 @@
 // Until one is set up (SMS_PROVIDER), nothing is sent and sending is refused, EXCEPT in development with
 // SMS_PROVIDER=log, which writes the message to the server log. Never shown to the person who asked for it.
 import 'server-only'
+import { testShortcutsAllowed } from '@/lib/test-shortcuts'
 
 export function smsReady(): boolean {
-  return process.env.SMS_PROVIDER === 'log' && process.env.VERCEL_ENV !== 'production'
+  return process.env.SMS_PROVIDER === 'log' && testShortcutsAllowed()
 }
 
 /** Sends the consent link and code to the owner's mobile. Throws when no provider is set up. */
