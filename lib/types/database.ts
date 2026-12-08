@@ -2330,7 +2330,7 @@ export type Database = {
       is_verified: { Args: { p_user: string; p_kind: string }; Returns: boolean };
       listing_owner_verified: { Args: { p_property: string }; Returns: boolean };
       purge_verification_documents: { Args: Record<PropertyKey, never>; Returns: string[] };
-      record_identity_result: { Args: { p_user: string; p_provider: string; p_ref: string; p_name: string; p_last4: string }; Returns: Json };
+      record_identity_result: { Args: { p_user: string; p_provider: string; p_ref: string; p_name: string; p_last4: string; p_kind?: string }; Returns: Json };
       staff_decide_verification: { Args: { p_verification: string; p_approve: boolean; p_reason?: string }; Returns: Json };
       staff_open_verification_document: { Args: { p_document: string }; Returns: string };
       staff_verification_queue: { Args: Record<PropertyKey, never>; Returns: Json[] };

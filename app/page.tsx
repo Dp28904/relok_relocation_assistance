@@ -51,7 +51,7 @@ const secondary = `${btn} bg-white text-[#0B1F44] ring-1 ring-[#0B1F44]/15 hover
 
 export default async function LandingPage() {
   const areas = localitiesOf('Gandhinagar');
-  const relocateOpen = await publicFeatureOn('relocate');
+  const [relocateOpen, companiesOpen] = await Promise.all([publicFeatureOn('relocate'), publicFeatureOn('business')]);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-white text-[#0B1F44]">
@@ -209,9 +209,12 @@ export default async function LandingPage() {
                   <Link href="/relocate?src=landing" className={`${primary} px-6 py-3.5 text-base`}>
                     Get relocation help <ArrowRight className="size-4" aria-hidden />
                   </Link>
-                  <Link href="/relocate?src=landing-hr" className={`${secondary} px-6 py-3.5 text-base`}>
-                    Moving a team? Talk to us
-                  </Link>
+                  {/* Company relocation is parked for launch: shown only while the 'business' switch is on. */}
+                  {companiesOpen && (
+                    <Link href="/relocate?src=landing-hr" className={`${secondary} px-6 py-3.5 text-base`}>
+                      Moving a team? Talk to us
+                    </Link>
+                  )}
                 </div>
               </div>
               <ul className="space-y-3">

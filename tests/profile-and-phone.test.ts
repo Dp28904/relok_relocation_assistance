@@ -65,6 +65,31 @@ describe('profileCompletion', () => {
   });
 });
 
+describe('profileCompletion with ID checks (launch cleanup)', () => {
+  it('Aadhaar for everyone, PAN for owners and brokers only, while ID checks are open', () => {
+    const tenant = profileCompletion({ phoneVerified: true, idChecks: true }).steps.map((s) => s.key);
+    expect(tenant).toContain('aadhaar');
+    expect(tenant).not.toContain('pan');
+    const owner = profileCompletion({ kind: 'owner', phoneVerified: true, idChecks: true }).steps.map((s) => s.key);
+    expect(owner.slice(0, 3)).toEqual(['phone', 'aadhaar', 'pan']);
+  });
+  it('the next step after the phone is the Aadhaar check', () => {
+    expect(profileCompletion({ phoneVerified: true, idChecks: true }).next?.key).toBe('aadhaar');
+    expect(profileCompletion({ kind: 'owner', phoneVerified: true, idChecks: true, aadhaarVerified: true }).next?.key).toBe('pan');
+  });
+  it('only approved checks count, and they raise the percentage', () => {
+    const before = profileCompletion({ kind: 'owner', phoneVerified: true, idChecks: true }).percent;
+    const after = profileCompletion({ kind: 'owner', phoneVerified: true, idChecks: true, aadhaarVerified: true, panVerified: true }).percent;
+    expect(after).toBeGreaterThan(before);
+    expect(profileCompletion({ kind: 'owner', phoneVerified: true, idChecks: true, aadhaarVerified: true, panVerified: true, avatarUrl: 'x', fullName: 'A', occupation: 'B', bio: 'C', gender: 'Male', dateOfBirth: '1980-01-01' }).percent).toBe(100);
+  });
+  it('with ID checks switched off the steps are not counted', () => {
+    const keys = profileCompletion({ kind: 'owner', phoneVerified: true }).steps.map((s) => s.key);
+    expect(keys).not.toContain('aadhaar');
+    expect(keys).not.toContain('pan');
+  });
+});
+
 describe('match score with the new answers', () => {
   const base = { food_preference: 'Veg' as const, smoking_preference: 'Not Allowed' as const };
 

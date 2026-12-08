@@ -3,12 +3,16 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import type { profileCompletion } from '@/lib/profile-completion';
 
-/** One line on Explore and Matches until the profile is complete: how far along, and the next thing to add. */
+/**
+ * One line on Explore, Matches and My places until the profile is complete: how far along, and the next thing to add.
+ * When the next step is an ID check (Aadhaar or PAN) it opens the ID section of the profile.
+ */
 export function CompletionBanner({ completion }: { completion: ReturnType<typeof profileCompletion> }) {
   if (completion.percent >= 100 || !completion.next) return null;
+  const toId = completion.next.key === 'aadhaar' || completion.next.key === 'pan';
   return (
     <Link
-      href="/profile"
+      href={toId ? '/profile#verify' : '/profile'}
       prefetch={false}
       aria-label={`Your profile is ${completion.percent}% complete. Next: ${completion.next.label}`}
       className="flex items-center gap-4 rounded-xl border border-line bg-white px-4 py-3 hover:bg-canvas"

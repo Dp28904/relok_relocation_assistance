@@ -1,4 +1,4 @@
-import { Building2, Compass, Users, PlusSquare, MessageSquare, UserRound, ShieldCheck, ConciergeBell, MapPinPlus, CalendarDays, FileSignature, Briefcase, Route, Truck, BadgeCheck, Handshake, Gem, type LucideIcon } from 'lucide-react';
+import { Building2, Compass, Users, PlusSquare, MessageSquare, UserRound, ShieldCheck, ConciergeBell, MapPinPlus, CalendarDays, Briefcase, Route, Truck, Handshake, Gem, type LucideIcon } from 'lucide-react';
 import type { Feature } from '@/lib/features';
 
 export interface NavItem {
@@ -19,6 +19,9 @@ export interface NavItem {
   feature?: Feature;
 }
 
+// Launch menu: Explore, Matches, Post a room, Request a place, Visits & agreements, Messages, Profile, Services (soon).
+// Parked for later, with their code kept and hidden by their switches staying off: Move-in services ('movein'),
+// Moves ('cases'), Company ('business') and Plans ('subscriptions'). ID verification lives in Profile.
 export const NAV_ITEMS: NavItem[] = [
   { label: 'Explore', href: '/home', icon: Compass, hint: 'Rooms and people near you', hideForOwners: true },
   { label: 'My places', href: '/places', icon: Building2, hint: 'Residents, services, enquiries', ownerOnly: true },
@@ -26,17 +29,16 @@ export const NAV_ITEMS: NavItem[] = [
   // Owners add places from My places ("Add a place"), so this entry is for tenants.
   { label: 'Post a room', href: '/post', icon: PlusSquare, hint: 'Rent, details, photos', hideForOwners: true },
   { label: 'Request a place', href: '/relocate', icon: MapPinPlus, hint: 'We find a home for you', hideForOwners: true, feature: 'relocate' },
-  { label: 'Visits', href: '/visits', icon: CalendarDays, hint: 'Booked and requested visits', feature: 'visits' },
-  { label: 'Agreements', href: '/agreements', icon: FileSignature, hint: 'Signed online', feature: 'agreements' },
+  // One entry for the whole deal: first the visit, then the agreement (tabs on both pages).
+  { label: 'Visits & agreements', href: '/visits', icon: CalendarDays, hint: 'Book a visit, then sign online', feature: 'visits' },
   { label: 'Messages', href: '/chats', icon: MessageSquare, hint: 'Your conversations' },
+  { label: 'Broker partner', href: '/partner', icon: Handshake, hint: 'Owner approvals, brokerage', ownerOnly: true, feature: 'brokers' },
   { label: 'Move-in services', href: '/move-in', icon: Truck, hint: 'Movers, furniture, cleaning', feature: 'movein' },
   { label: 'Moves', href: '/cases', icon: Route, hint: 'Relocation trackers', feature: 'cases' },
   { label: 'Company', href: '/business', icon: Briefcase, hint: 'Relocating your staff', feature: 'business' },
-  { label: 'Broker partner', href: '/partner', icon: Handshake, hint: 'Owner approvals, brokerage', ownerOnly: true, feature: 'brokers' },
   { label: 'Plans', href: '/plans', icon: Gem, hint: 'More listings, lower fees', ownerOnly: true, feature: 'subscriptions' },
-  { label: 'Get verified', href: '/verify', icon: BadgeCheck, hint: 'ID and ownership checks', feature: 'verification' },
-  { label: 'Profile', href: '/profile', icon: UserRound, hint: 'Your details and habits' },
-  { label: 'Services', href: '/services', icon: ConciergeBell, hint: 'Tiffin, laundry, help nearby', soon: true },
+  { label: 'Profile', href: '/profile', icon: UserRound, hint: 'Your details and ID checks' },
+  { label: 'Services', href: '/services', icon: ConciergeBell, hint: 'Moving, tiffin, laundry nearby', soon: true },
   { label: 'Admin', href: '/admin', icon: ShieldCheck, hint: 'Reports, users, listings', adminOnly: true },
 ];
 
@@ -62,5 +64,7 @@ export function tabsFor(role: Role) {
 export function isActivePath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`) ||
     // Detail pages belong to Explore.
-    (href === '/home' && (pathname.startsWith('/rooms/') || pathname.startsWith('/roommates/')));
+    (href === '/home' && (pathname.startsWith('/rooms/') || pathname.startsWith('/roommates/'))) ||
+    // Agreements are the second step of "Visits & agreements".
+    (href === '/visits' && (pathname === '/agreements' || pathname.startsWith('/agreements/')));
 }

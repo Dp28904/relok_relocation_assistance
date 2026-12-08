@@ -43,3 +43,6 @@ supabase/.temp
 
 # e2e screenshots and report
 /e2e/out/
+
+# Founder planning notes (local only, not part of the app)
+/founder/

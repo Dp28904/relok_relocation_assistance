@@ -23,6 +23,11 @@ import { LocalityOptions } from '@/components/ui/LocalityOptions';
 import { GUESTS, NOISE, ROUTINES, workplaceSuggestions } from '@/lib/living';
 import { profileCompletion } from '@/lib/profile-completion';
 import { formatPhone } from '@/lib/phone';
+import { getMyVerifications } from '@/actions/verification.actions';
+import { VerifyView, type VerifyData } from '@/features/verify/VerifyView';
+
+// While ID checks are switched off there is nothing to load.
+const ID_OFF = { success: true, data: { checks: [], places: [], identityProvider: null, panRequired: false } } as unknown as VerifyData;
 
 interface FormState {
   full_name: string;
@@ -91,7 +96,12 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-export function ProfileView({ initial }: { initial?: Awaited<ReturnType<typeof getProfileOverview>> }) {
+export function ProfileView({ initial, verify, isBroker = false }: {
+  initial?: Awaited<ReturnType<typeof getProfileOverview>>;
+  /** ID checks (Aadhaar, PAN, ownership papers), present while the 'verification' switch is on. */
+  verify?: VerifyData | null;
+  isBroker?: boolean;
+}) {
   // One request for the whole screen (profile, listings, saved rooms, email setting, blocked people);
   // the page already made it on the server, `initial` is its result.
   const overview = useServerData(() => getProfileOverview(), [], initial);
@@ -99,6 +109,9 @@ export function ProfileView({ initial }: { initial?: Awaited<ReturnType<typeof g
   const saved = overview.data?.saved;
   const filled = useRef(false);
   const save = useAction(saveProfileBundle);
+  // Approved ID checks count towards the bar; reloaded when the ID section changes.
+  const idState = useServerData(() => (verify ? getMyVerifications() : Promise.resolve(ID_OFF)), [], verify ?? ID_OFF);
+  const approved = (kind: string) => !!idState.data?.checks.some((c) => c.kind === kind && c.status === 'approved');
 
   // Start from the data the page already fetched on the server, so the first paint shows the real form (and
   // the real completion), not an empty one that fills in a moment later.
@@ -131,6 +144,9 @@ export function ProfileView({ initial }: { initial?: Awaited<ReturnType<typeof g
   const completion = profileCompletion({
     kind: overview.data?.accountType ?? 'tenant',
     phoneVerified: !!overview.data?.phoneVerified,
+    idChecks: !!verify,
+    aadhaarVerified: approved('identity'),
+    panVerified: approved('pan'),
     avatarUrl,
     fullName: form.full_name,
     occupation: form.occupation,
@@ -215,6 +231,19 @@ export function ProfileView({ initial }: { initial?: Awaited<ReturnType<typeof g
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="min-w-0 space-y-6">
+        {verify && (
+          <section id="verify" aria-labelledby="verify-title" className="scroll-mt-20 rounded-xl border border-line bg-canvas/40 p-5">
+            <h2 id="verify-title" className="text-base font-semibold text-ink">ID verification</h2>
+            <p className="mt-1 text-sm text-muted">
+              Verified members get more replies: tenants trust a checked owner, owners trust a checked tenant.
+              {isBroker || idState.data?.panRequired ? ' Verify your Aadhaar and PAN.' : ' Verify your Aadhaar.'}
+            </p>
+            <div className="mt-4">
+              <VerifyView initial={verify} isBroker={isBroker} onChange={idState.reload} />
+            </div>
+          </section>
+        )}
         <form onSubmit={onSave} className="space-y-6" noValidate>
           {/* About you */}
           <section className="rounded-xl border border-line bg-white p-5">
@@ -419,6 +448,7 @@ export function ProfileView({ initial }: { initial?: Awaited<ReturnType<typeof g
             </Button>
           </div>
         </form>
+        </div>
 
         <aside className="space-y-6">
           <section aria-label="Profile completion" className="rounded-xl border border-line bg-white p-5">
@@ -438,7 +468,7 @@ export function ProfileView({ initial }: { initial?: Awaited<ReturnType<typeof g
                     <Circle className="mt-0.5 size-4 shrink-0 text-faint" aria-hidden />
                   )}
                   <span className={c.done ? 'text-muted' : 'text-ink'}>
-                    {c.label}
+                    {!c.done && (c.key === 'aadhaar' || c.key === 'pan') ? <a href="#verify" className="underline-offset-2 hover:underline">{c.label}</a> : c.label}
                     {c.required && !c.done && <span className="text-danger"> (required)</span>}
                   </span>
                 </li>

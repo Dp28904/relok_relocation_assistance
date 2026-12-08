@@ -12,13 +12,13 @@ import { shortDate } from '@/lib/format';
 import type { Runner } from '../nav';
 import { LoadingBlock } from './kit';
 
-const KIND = { identity: 'ID (name did not match)', ownership: 'Owner verified', broker: 'Broker verified' } as const;
+const KIND = { identity: 'Aadhaar', pan: 'PAN', ownership: 'Owner verified', broker: 'Broker verified' } as const;
 
 /** Verification queue (migration 045). Files open through 60-second links; every opening is logged. */
 export function VerificationsPanel({ run }: { run: Runner }) {
   const q = useServerData(() => staffVerificationQueue(), []);
   if (q.isLoading && !q.data) return <LoadingBlock rows={2} />;
-  if (!q.data?.length) return <EmptyState icon={BadgeCheck} title="Nothing to review" description="Ownership and broker documents, and ID checks whose name did not match, appear here." />;
+  if (!q.data?.length) return <EmptyState icon={BadgeCheck} title="Nothing to review" description="Uploaded Aadhaar, PAN, ownership and broker documents, and DigiLocker checks whose name did not match, appear here." />;
   return <ul className="space-y-3">{q.data.map((v) => <Item key={v.id} v={v} run={run} onDone={q.reload} />)}</ul>;
 }
 
@@ -36,7 +36,7 @@ function Item({ v, run, onDone }: { v: QueueItem; run: Runner; onDone: () => voi
         <span className="flex-1"><span className="block font-medium text-ink">{v.member_name ?? 'Member'}</span><span className="block text-xs text-muted">{v.member_email} · {shortDate(v.created_at)}</span></span>
         <Badge tone="warn">{KIND[v.kind]}</Badge>
       </div>
-      {v.kind === 'identity' && <p className="mt-2 text-body">Profile name: <strong>{v.profile_name ?? '—'}</strong> · DigiLocker name: <strong>{v.verified_name ?? '—'}</strong></p>}
+      {(v.kind === 'identity' || v.kind === 'pan') && <p className="mt-2 text-body">Profile name: <strong>{v.profile_name ?? '—'}</strong>{v.verified_name ? <> · DigiLocker name: <strong>{v.verified_name}</strong></> : ' · Check the name on the uploaded document'}</p>}
       {v.property_title && <p className="mt-2 text-body">Listing: {v.property_title}</p>}
       {v.doc_type && <p className="text-muted">Document: {v.doc_type.replace(/_/g, ' ')}</p>}
       {v.documents.length > 0 && (

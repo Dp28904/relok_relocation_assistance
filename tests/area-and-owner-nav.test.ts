@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { NEAR_KM, areaMentioned, haversineKm, knownArea, placeRelativeTo, rankByArea } from '@/lib/geo';
 import { CITY_DATA } from '@/lib/cities';
 import { homeFor } from '@/lib/home';
-import { navFor, tabsFor } from '@/components/layout/navConfig';
+import { isActivePath, navFor, tabsFor } from '@/components/layout/navConfig';
 
 const at = (city: 'Ahmedabad' | 'Gandhinagar', name: string) => (CITY_DATA[city].localities as Record<string, { lat: number; lng: number }>)[name];
 
@@ -126,5 +126,31 @@ describe('broker navigation (step 1.1)', () => {
   });
   it('the broker phone bar matches the owner one', () => {
     expect(tabsFor('broker').map((i) => i.href)).toEqual(tabsFor('owner').map((i) => i.href));
+  });
+});
+
+describe('launch menu (launch cleanup)', () => {
+  const LAUNCH = ['relocate', 'visits', 'agreements', 'verification', 'brokers'];
+  const ALL = ['brokers', 'relocate', 'billing_gateway', 'featured', 'stays', 'visits', 'agreements', 'business', 'cases', 'movein', 'verification', 'subscriptions'];
+  it('tenants: Explore, Matches, Post a room, Request a place, Visits & agreements, Messages, Profile, Services', () => {
+    expect(navFor(false, 'tenant', LAUNCH).map((i) => i.label)).toEqual(
+      ['Explore', 'Matches', 'Post a room', 'Request a place', 'Visits & agreements', 'Messages', 'Profile', 'Services']);
+  });
+  it('owners and brokers: My places, Visits & agreements, Messages, Broker partner, Profile, Services', () => {
+    for (const role of ['owner', 'broker'] as const) {
+      expect(navFor(false, role, LAUNCH).map((i) => i.label)).toEqual(['My places', 'Visits & agreements', 'Messages', 'Broker partner', 'Profile', 'Services']);
+    }
+  });
+  it('visits and agreements are one entry, and Get verified lives in Profile', () => {
+    const labels = navFor(false, 'tenant', ALL).map((i) => i.label);
+    expect(labels).not.toContain('Visits');
+    expect(labels).not.toContain('Agreements');
+    expect(labels).not.toContain('Get verified');
+    expect(isActivePath('/agreements/abc', '/visits')).toBe(true);
+    expect(isActivePath('/agreements', '/visits')).toBe(true);
+  });
+  it('parked areas (Moves, Company, Move-in services, Plans) stay hidden while their switches are off', () => {
+    const labels = navFor(true, 'owner', LAUNCH).map((i) => i.label);
+    for (const parked of ['Moves', 'Company', 'Move-in services', 'Plans']) expect(labels).not.toContain(parked);
   });
 });

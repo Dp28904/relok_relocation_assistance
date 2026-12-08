@@ -50,7 +50,7 @@ export function PartnerView({ initial }: { initial: Awaited<ReturnType<typeof ge
       <div className={`flex flex-wrap items-center gap-3 rounded-xl border p-4 text-sm ${d.verified ? 'border-brand/30 bg-brand-soft/40' : 'border-amber-200 bg-warn-soft'}`}>
         <BadgeCheck className="size-5 text-brand" aria-hidden />
         <span className="flex-1 text-ink">{d.verified ? 'You are a verified broker.' : 'Get verified to put listings live: upload your PAN on the Get verified page.'}</span>
-        {!d.verified && <ButtonLink href="/verify" size="sm" fullWidth={false}>Get verified</ButtonLink>}
+        {!d.verified && <ButtonLink href="/profile#verify" size="sm" fullWidth={false}>Get verified</ButtonLink>}
       </div>
       <div className="flex items-center justify-between">
         <h2 className="text-base font-semibold text-ink">Your listings</h2>

@@ -119,5 +119,5 @@ FROM unnest(ARRAY[
   'public.mark_order_paid(text,text,integer,text,text,text)', 'public.mark_order_failed(text,text,text,text,text)',
   'public.attach_provider_order(uuid,text)', 'public.expire_stale_orders()', 'public.clear_expired_featured()',
   'public.esign_mark_sent(uuid,text,text)', 'public.esign_record_signature(text,text,text)', 'public.run_agreement_reminders()',
-  'public.record_identity_result(uuid,text,text,text,text)', 'public.purge_verification_documents()', 'public.purge_old_relocation_requests()'
+  'public.record_identity_result(uuid,text,text,text,text,text)', 'public.purge_verification_documents()', 'public.purge_old_relocation_requests()'
 ]) f;
