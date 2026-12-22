@@ -68,6 +68,7 @@ export class PropertiesRepository extends BaseRepository {
       // the daily job clears it; the app re-sorts on "currently featured", so it never shows a badge.
       .order('featured_until', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false })
+      .order('id') // tie-break, so equal timestamps never repeat or skip a listing between pages
       .range(offset, offset + limit) // inclusive end → limit + 1 rows
       // Listings can have dozens of photos; a card only needs the cover.
       .order('display_order', { referencedTable: 'property_images', ascending: true })

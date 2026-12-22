@@ -34,12 +34,14 @@ export const listMyCases = defineAction(
 export const getCase = defineAction(
   { name: 'getCase', input: z.object({ id: Id }) },
   async ({ id }, { db, user }) => {
-    const [{ data: c }, { data: tasks }, { data: comments }, { data: summary }] = await Promise.all([
+    const [{ data: c, error: caseError }, { data: tasks, error: tasksError }, { data: comments, error: commentsError }, { data: summary, error: summaryError }] = await Promise.all([
       db.from('relocation_cases').select('id, title, stage, arrival_date, workplace, budget_monthly').eq('id', id).maybeSingle(),
       db.from('case_tasks').select('id, kind, title, owner, status, due_date, notes, done_at').eq('case_id', id).order('sort'),
       db.from('case_comments').select('id, author_id, body, created_at').eq('case_id', id).order('id'),
       db.rpc('my_cases'),
     ])
+    const failed = caseError ?? tasksError ?? commentsError ?? summaryError
+    if (failed) throw failed
     if (!c) throw new NotFoundError('Case not found.')
     const s = ((summary ?? []) as unknown as CaseSummary[]).find((x) => x.id === id)
     const authorIds = [...new Set((comments ?? []).map((x) => x.author_id).filter(Boolean))] as string[]

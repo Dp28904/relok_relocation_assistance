@@ -36,7 +36,9 @@ export function BoostPanel({ propertyId, featuredUntil, onDone }: { propertyId: 
     return (
       <p role="status" className="rounded-lg border border-line bg-white p-4 text-sm text-body">
         <span className="block font-medium text-ink">{done === 'paid' ? 'Your listing is featured.' : 'Payment received. Confirming…'}</span>
-        It now shows first in Explore with a Featured badge. The invoice is in Payments and invoices.
+        {done === 'paid'
+          ? 'It now shows first in Explore with a Featured badge. The invoice is in Payments and invoices.'
+          : 'This usually takes a minute. It will show first in Explore as soon as the bank confirms; no need to pay again.'}
       </p>
     );
   }
@@ -48,7 +50,7 @@ export function BoostPanel({ propertyId, featuredUntil, onDone }: { propertyId: 
       </p>
       <p className="text-body">
         Featured listings show first in Explore for their area, with a Featured badge.
-        {featuredUntil && ` It is featured until ${new Date(featuredUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}; buying more adds the days after that.`}
+        {featuredUntil && ` It is featured until ${new Date(featuredUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })}; buying more adds the days after that.`}
       </p>
       <div role="radiogroup" aria-label="How long" className="grid grid-cols-2 gap-2 sm:max-w-md">
         {OPTIONS.map((o) => (
@@ -57,6 +59,7 @@ export function BoostPanel({ propertyId, featuredUntil, onDone }: { propertyId: 
             type="button"
             role="radio"
             aria-checked={choice === o.product}
+            disabled={busy}
             onClick={() => setChoice(o.product)}
             className={`rounded-lg border p-3 text-left transition-colors cursor-pointer ${choice === o.product ? 'border-brand bg-brand-soft' : 'border-line hover:bg-canvas'}`}
           >

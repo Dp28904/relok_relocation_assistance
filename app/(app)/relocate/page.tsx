@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { RelocateForm } from '@/features/relocate/RelocateForm';
 
 export const metadata = {
-  title: 'Request a place · Relok',
+  title: 'Request a place',
   description: 'Tell us the area, budget and dates. The Relok team finds a home for you.',
 };
 export const dynamic = 'force-dynamic';

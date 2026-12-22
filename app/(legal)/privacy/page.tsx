@@ -1,7 +1,7 @@
 import { LEGAL } from '@/lib/legal';
 import { Section } from '@/components/legal/Section';
 
-export const metadata = { title: 'Privacy Policy · Relok', description: 'What Relok collects, why, and your choices.' };
+export const metadata = { title: 'Privacy Policy', description: 'What Relok collects, why, and your choices.' };
 
 export default function PrivacyPage() {
   return (

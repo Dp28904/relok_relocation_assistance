@@ -7,7 +7,7 @@ import { gstForBuyer } from '@/lib/orders';
 import { Logo } from '@/components/layout/Logo';
 import { PrintButton } from '@/app/invoice/[id]/PrintButton';
 
-export const metadata = { title: 'Company invoice · Relok', robots: { index: false } };
+export const metadata = { title: 'Company invoice', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
 const d = (s: string) => new Date(`${s.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

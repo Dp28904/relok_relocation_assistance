@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getViewerId } from '@/lib/viewer';
 import { ProfilesRepository } from '@/lib/repositories/profiles.repository';
 import { Id } from '@/lib/validators/common';
+import { NotFoundError } from '@/lib/errors';
 import { one } from '@/lib/mappers';
 import type { PreferenceSummary } from '@/lib/types/rows';
 import { computeMatch } from '@/lib/matching/score';
@@ -43,14 +44,16 @@ const loadPerson = cache(async (id: string) => {
   try {
     const [person, myPrefs] = await Promise.all([repo.findCardById(id), repo.findMatchPrefs(viewerId)]);
     return { person, myPrefs, viewerId };
-  } catch {
-    return null; // not found, or hidden because the account is suspended
+  } catch (e) {
+    // Only a missing (or hidden) one is a 404. A database problem shows the error page, with a way to try again.
+    if (e instanceof NotFoundError) return null;
+    throw e;
   }
 });
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const data = await loadPerson((await params).id);
-  return { title: data ? `${data.person.full_name} · Relok` : 'Profile not found · Relok' };
+  return { title: data ? `${data.person.full_name}` : 'Profile not found' };
 }
 
 export default async function RoommatePage({ params }: { params: Promise<{ id: string }> }) {

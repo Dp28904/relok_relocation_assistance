@@ -8,6 +8,7 @@ import { updatePassword } from '@/actions/auth.actions';
 import { useAction, useServerData } from '@/hooks/useServerData';
 import { uploadImage } from '@/lib/storage/upload';
 import { PageHeader } from '@/components/layout/PageContainer';
+import { Captcha, captchaEnabled, type CaptchaHandle } from '@/components/auth/Captcha';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Input, FormAlert, inputClasses } from '@/components/ui/Input';
@@ -551,11 +552,14 @@ function PasswordCard() {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [done, setDone] = useState('');
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const captchaRef = useRef<CaptchaHandle>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setDone('');
-    const res = await change.run({ currentPassword: current, password: next, confirmPassword: next });
+    const res = await change.run({ currentPassword: current, password: next, confirmPassword: next, captchaToken: captchaToken ?? undefined });
+    captchaRef.current?.reset();
     if (res.success) {
       setDone(res.data.message);
       setCurrent('');
@@ -579,7 +583,8 @@ function PasswordCard() {
       />
       {change.error && <FormAlert>{change.error}</FormAlert>}
       {done && <FormAlert tone="success">{done}</FormAlert>}
-      <Button type="submit" variant="secondary" isLoading={change.isPending} disabled={!current || !next}>
+      <Captcha ref={captchaRef} onToken={setCaptchaToken} />
+      <Button type="submit" variant="secondary" isLoading={change.isPending} disabled={!current || !next || (captchaEnabled && !captchaToken)}>
         Update password
       </Button>
       <p className="text-xs text-muted">Signed in with Google or Facebook? Use “Forgot password” on the sign-in page to set one.</p>

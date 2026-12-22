@@ -4,7 +4,7 @@ import { featureOn } from '@/lib/features';
 import { getMoveIn } from '@/actions/movein.actions';
 import { MoveInView } from '@/features/movein/MoveInView';
 
-export const metadata = { title: 'Move-in services · Relok' };
+export const metadata = { title: 'Move-in services' };
 export const dynamic = 'force-dynamic';
 
 /** Move-in services (MASTER_PLAN.md step 4.3). Hidden until the 'movein' switch is on. */

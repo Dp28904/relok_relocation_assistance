@@ -96,8 +96,16 @@ export const staffSaveVendor = defineAction(
   async (v, { db }) => {
     const { data, error } = await db.rpc('staff_save_vendor', {
       p_id: (v.id ?? null) as string,
-      p_vendor: { name: v.name, category: v.category, description: v.description ?? '', price_from: v.priceFrom ?? null, price_unit: v.priceUnit ?? '',
-                  commission_pct: v.commissionPct, contact_phone: v.phone ?? '', contact_email: v.email ?? '', active: v.active },
+      // The database keeps the saved value of any key that is missing, so send only what the caller gave:
+      // switching a vendor on or off must not blank its price, description and contacts.
+      p_vendor: {
+        name: v.name, category: v.category, commission_pct: v.commissionPct, active: v.active,
+        ...(v.description !== undefined && { description: v.description }),
+        ...(v.priceFrom !== undefined && { price_from: v.priceFrom }),
+        ...(v.priceUnit !== undefined && { price_unit: v.priceUnit }),
+        ...(v.phone !== undefined && { contact_phone: v.phone }),
+        ...(v.email !== undefined && { contact_email: v.email }),
+      },
     })
     if (error) throw error
     return { id: data as unknown as string }

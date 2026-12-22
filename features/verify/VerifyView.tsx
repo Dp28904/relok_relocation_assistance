@@ -129,13 +129,13 @@ function IdCheck({ kind, check, provider, onDone }: { kind: 'identity' | 'pan'; 
 
 function UploadButton({ kind, docType, propertyId, onDone, onError }: { kind: DocKind; docType: string; propertyId?: string; onDone: () => void; onError: (e: string) => void }) {
   const [busy, setBusy] = useState(false);
-  const upload = async (files: FileList | null) => {
-    if (!files?.length) return;
+  const upload = async (files: File[]) => {
+    if (!files.length) return;
     setBusy(true); onError('');
-    const started = await startDocumentCheck({ kind, docType: docType as 'pan', propertyId });
+    const started = await startDocumentCheck({ kind, docType: docType as 'pan', propertyId }).catch(() => ({ success: false as const, error: 'Could not reach the server. Check your connection and try again.' }));
     if (!started.success) { setBusy(false); return onError(started.error); }
     try {
-      for (const f of Array.from(files).slice(0, 5)) {
+      for (const f of files.slice(0, 5)) {
         const path = await uploadVerificationFile(started.data.userId, started.data.id, f);
         const r = await attachVerificationDocument({ verificationId: started.data.id, path });
         if (!r.success) throw new Error(r.error);
@@ -147,7 +147,11 @@ function UploadButton({ kind, docType, propertyId, onDone, onError }: { kind: Do
   return (
     <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line px-3 py-2 hover:bg-canvas">
       <FileUp className="size-4 text-muted" aria-hidden /> {busy ? 'Uploading…' : 'Upload PDF or photo'}
-      <input type="file" accept="application/pdf,image/*" multiple className="sr-only" disabled={busy} onChange={(e) => upload(e.target.files)} />
+      <input type="file" accept="application/pdf,image/*" multiple className="sr-only" disabled={busy} onChange={(e) => {
+        const picked = e.target.files ? Array.from(e.target.files) : [];
+        e.target.value = ''; // so the same file can be chosen again after a failed upload
+        void upload(picked);
+      }} />
     </label>
   );
 }
@@ -155,7 +159,9 @@ function UploadButton({ kind, docType, propertyId, onDone, onError }: { kind: Do
 function DocCheck({ kind, title, propertyId, check, onDone }: { kind: 'ownership' | 'broker'; title: string; propertyId?: string; check?: MyVerification; onDone: () => void }) {
   const [docType, setDocType] = useState<string>(DOCS[kind][0][0]);
   const [error, setError] = useState('');
-  const done = check?.status === 'approved' || check?.status === 'pending';
+  // A check whose upload failed has no files yet: keep offering the upload, or it would wait for ever.
+  const waiting = check?.status === 'pending' && check.documents > 0;
+  const done = check?.status === 'approved' || waiting;
   return (
     <div className="rounded-lg border border-line p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -163,7 +169,8 @@ function DocCheck({ kind, title, propertyId, check, onDone }: { kind: 'ownership
         <StatusBadge c={check} />
       </div>
       {check?.status === 'rejected' && check.reason && <p className="mt-1 text-danger">Reason: {check.reason}. Upload a clearer or different document.</p>}
-      {check?.status === 'pending' && <p className="mt-1 text-muted">{check.documents} file{check.documents === 1 ? '' : 's'} received. We usually review within a working day.</p>}
+      {check && waiting && <p className="mt-1 text-muted">{check.documents} file{check.documents === 1 ? '' : 's'} received. We usually review within a working day.</p>}
+      {check?.status === 'pending' && !waiting && <p className="mt-1 text-muted">No file has arrived yet. Choose it again to finish.</p>}
       {!done && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <select aria-label="Document" value={docType} onChange={(e) => setDocType(e.target.value)} className={selectClasses}>

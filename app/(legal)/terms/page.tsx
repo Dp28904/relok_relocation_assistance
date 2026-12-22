@@ -1,7 +1,7 @@
 import { LEGAL } from '@/lib/legal';
 import { Section } from '@/components/legal/Section';
 
-export const metadata = { title: 'Terms of Use · Relok', description: 'The rules for using Relok.' };
+export const metadata = { title: 'Terms of Use', description: 'The rules for using Relok.' };
 
 export default function TermsPage() {
   return (

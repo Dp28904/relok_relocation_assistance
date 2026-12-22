@@ -3,7 +3,7 @@ import { AuthLayout, AuthDivider } from '@/components/auth/AuthLayout';
 import { SocialAuthButtons } from '@/features/auth/components/SocialAuthButtons';
 import { ButtonLink } from '@/components/ui/Button';
 
-export const metadata = { title: 'Welcome · Relok' };
+export const metadata = { title: 'Welcome' };
 
 export default function WelcomePage() {
   return (

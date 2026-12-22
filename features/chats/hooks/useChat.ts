@@ -32,6 +32,23 @@ const toMessage = (m: MessageRow, me: string): ChatMessage => ({
   masked: !!m.masked,
 });
 
+/**
+ * A fresh copy from the server, keeping what only this browser has: messages still being sent or that failed
+ * (their text would be lost), and any that arrived live after the server read its copy.
+ */
+export function mergeThreads(fresh: ChatThread[], shown: ChatThread[]): ChatThread[] {
+  const byId = new Map(shown.map((t) => [t.id, t]));
+  return fresh.map((t) => {
+    const old = byId.get(t.id);
+    if (!old) return t;
+    const ids = new Set(t.messages.map((m) => m.id));
+    const last = t.messages.at(-1);
+    const newest = last ? Date.parse(last.createdAt) : 0;
+    const local = old.messages.filter((m) => !ids.has(m.id) && (m.state !== 'sent' || Date.parse(m.createdAt) > newest));
+    return local.length ? { ...t, messages: [...t.messages, ...local] } : t;
+  });
+}
+
 export function useChat(requestedId: string | null) {
   const supabase = useMemo(() => createClient(), []);
   const [me, setMe] = useState<string | null>(null);
@@ -42,6 +59,8 @@ export function useChat(requestedId: string | null) {
   const activeRef = useRef<string | null>(null);
   const meRef = useRef<string | null>(null);
   const threadsRef = useRef<ChatThread[]>([]);
+  /** ?c=<id> opens its chat once; closing it afterwards must not open it again. */
+  const openedRequest = useRef<string | null>(null);
   useEffect(() => {
     threadsRef.current = threads;
   }, [threads]);
@@ -59,9 +78,11 @@ export function useChat(requestedId: string | null) {
   );
 
   const load = useCallback(async () => {
+    // Only the first load may replace the screen with an error: a failed refresh keeps the chats on screen.
+    const fail = () => setStatus((s) => (s === 'ready' ? s : 'error'));
     const { data: session } = await supabase.auth.getSession(); // local read, no network
     const uid = session.session?.user.id;
-    if (!uid) return setStatus('error');
+    if (!uid) return fail();
     setMe(uid);
     meRef.current = uid;
 
@@ -76,7 +97,7 @@ export function useChat(requestedId: string | null) {
       .order('last_message_at', { ascending: false, nullsFirst: false })
       .order('created_at', { referencedTable: 'messages', ascending: false })
       .limit(MESSAGES_PER_THREAD, { referencedTable: 'messages' });
-    if (error) return setStatus('error');
+    if (error) return fail();
 
     const partnerOf = new Map<string, string>();
     for (const c of convs ?? []) {
@@ -84,12 +105,13 @@ export function useChat(requestedId: string | null) {
       if (other) partnerOf.set(c.id, other.user_id);
     }
 
-    const { data: profiles } = partnerOf.size
+    const { data: profiles, error: profilesError } = partnerOf.size
       ? await supabase
           .from('profiles')
           .select('id, user_id, full_name, avatar_url, occupation, city')
           .in('user_id', [...new Set(partnerOf.values())])
-      : { data: [] };
+      : { data: [], error: null };
+    if (profilesError) return fail(); // without the names every chat would be dropped from the list
     const profileOf = new Map((profiles ?? []).map((p) => [p.user_id, p]));
 
     const next: ChatThread[] = [];
@@ -115,18 +137,19 @@ export function useChat(requestedId: string | null) {
         messages: [...c.messages].reverse().map((m) => toMessage(m, uid)),
       });
     }
-    setThreads(next);
+    setThreads((shown) => mergeThreads(next, shown));
     setStatus('ready');
   }, [supabase]);
 
   useEffect(() => {
-    load().catch(() => setStatus('error'));
+    load().catch(() => setStatus((s) => (s === 'ready' ? s : 'error')));
   }, [load]);
 
   // Open the chat from ?c=<id> once the list is in, otherwise nothing is selected.
   useEffect(() => {
-    if (status !== 'ready' || activeRef.current) return;
+    if (status !== 'ready' || activeRef.current || openedRequest.current === requestedId) return;
     if (requestedId && threads.some((t) => t.id === requestedId)) {
+      openedRequest.current = requestedId;
       activeRef.current = requestedId;
       setActiveId(requestedId);
       markRead(requestedId);
@@ -134,7 +157,20 @@ export function useChat(requestedId: string | null) {
   }, [status, requestedId, threads, markRead]);
 
   // Live messages. Row Level Security filters what this person is allowed to receive.
+  // Realtime does not replay what was missed while the connection was down (phone locked, tab asleep, train tunnel),
+  // so catch up from the database when it reconnects, when the tab is shown again and when the network returns.
   useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      load()
+        .then(() => {
+          if (activeRef.current) markRead(activeRef.current);
+        })
+        .catch(() => {});
+    };
+    let joinedBefore = false;
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('online', refresh);
     const channel = supabase
       .channel('chat-messages')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
@@ -150,11 +186,17 @@ export function useChat(requestedId: string | null) {
           });
           return next.sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? ''));
         });
-        if (!known) load(); // someone started a new conversation with me
+        if (!known) load().catch(() => {}); // someone started a new conversation with me
         else if (row.sender_id !== uid && activeRef.current === row.conversation_id) markRead(row.conversation_id);
       })
-      .subscribe();
+      .subscribe((state) => {
+        if (state !== 'SUBSCRIBED') return;
+        if (joinedBefore) refresh();
+        joinedBefore = true;
+      });
     return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('online', refresh);
       supabase.removeChannel(channel);
     };
   }, [supabase, load, markRead]);

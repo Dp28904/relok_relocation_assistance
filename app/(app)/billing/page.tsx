@@ -7,7 +7,7 @@ import { listMyOrders } from '@/actions/checkout.actions';
 import { formatRupees } from '@/lib/billing';
 import { ORDER_STATUS_LABEL } from '@/lib/orders';
 
-export const metadata = { title: 'Payments and invoices · Relok' };
+export const metadata = { title: 'Payments and invoices' };
 export const dynamic = 'force-dynamic';
 
 const TONE = { paid: 'brand', refunded: 'neutral', failed: 'danger', created: 'neutral', expired: 'neutral' } as const;

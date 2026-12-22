@@ -292,7 +292,7 @@ export function OverviewPanel({ data, go }: { data: AdminDashboard; go: Goto }) 
               {data.recent_actions.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 py-2.5 text-sm">
                   <span className="font-medium text-ink">{a.admin_name ?? 'An admin'}</span>
-                  <span className="text-body">{ACTION_TEXT[a.action]}</span>
+                  <span className="text-body">{ACTION_TEXT[a.action] ?? String(a.action).replace(/_/g, ' ')}</span>
                   {a.target_label && <span className="text-ink">{a.target_label}</span>}
                   {a.note && <Badge tone="neutral" className="max-w-full truncate">{a.note}</Badge>}
                   <span className="ml-auto text-xs text-faint">{relativeDay(a.created_at)}</span>

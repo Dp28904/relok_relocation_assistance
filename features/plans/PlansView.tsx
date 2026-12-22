@@ -25,7 +25,12 @@ export function PlansView({ initial, audiences, canPayOnline }: { initial: Await
     setBusy(p.code + period); setError(''); setDone('');
     const res = await payOnline(`plan_${p.code}_${period}`);
     setBusy('');
-    if (res.status === 'paid' || res.status === 'pending') { setDone(`You are on ${p.name}. The receipt is in Payments and invoices.`); data.reload(); }
+    if (res.status === 'paid' || res.status === 'pending') {
+      setDone(res.status === 'paid'
+        ? `You are on ${p.name}. The receipt is in Payments and invoices.`
+        : `Payment received, confirming with the bank. ${p.name} starts by itself, usually within a minute; no need to pay again.`);
+      data.reload();
+    }
     else if (res.status === 'failed') setError(res.error);
   };
 
@@ -56,8 +61,8 @@ export function PlansView({ initial, audiences, canPayOnline }: { initial: Await
               </ul>
               {!p.is_free && canPayOnline && (
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <Button size="sm" fullWidth={false} isLoading={busy === p.code + 'm'} onClick={() => buy(p, 'm')}>{current ? 'Add a month' : 'Choose monthly'}</Button>
-                  {p.yearly_paise != null && <Button size="sm" variant="secondary" fullWidth={false} isLoading={busy === p.code + 'y'} onClick={() => buy(p, 'y')}>{current ? 'Add a year' : 'Choose yearly'}</Button>}
+                  <Button size="sm" fullWidth={false} isLoading={busy === p.code + 'm'} disabled={!!busy} onClick={() => buy(p, 'm')}>{current ? 'Add a month' : 'Choose monthly'}</Button>
+                  {p.yearly_paise != null && <Button size="sm" variant="secondary" fullWidth={false} isLoading={busy === p.code + 'y'} disabled={!!busy} onClick={() => buy(p, 'y')}>{current ? 'Add a year' : 'Choose yearly'}</Button>}
                 </div>
               )}
             </li>

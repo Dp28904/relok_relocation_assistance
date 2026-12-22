@@ -7,7 +7,7 @@ import { gstSplit } from '@/lib/orders';
 import { Logo } from '@/components/layout/Logo';
 import { PrintButton } from './PrintButton';
 
-export const metadata = { title: 'Invoice · Relok', robots: { index: false } };
+export const metadata = { title: 'Invoice', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
 /**

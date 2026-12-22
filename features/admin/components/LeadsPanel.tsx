@@ -44,7 +44,7 @@ export function LeadsPanel({ run }: { run: Runner }) {
       {list.error && <FormAlert>{list.error}</FormAlert>}
       {list.isLoading ? (
         <LoadingBlock rows={3} />
-      ) : list.items.length === 0 ? (
+      ) : list.items.length === 0 && list.error ? null : list.items.length === 0 ? (
         <EmptyState icon={Briefcase} title="No leads here" description="Requests from relok.co/relocate appear here, and a staff email is sent for each new one." />
       ) : (
         <ul className="space-y-3">
@@ -62,6 +62,7 @@ function LeadCard({ lead, run, onChanged }: { lead: RelocationLead; run: Runner;
   const [status, setStatus] = useState<LeadStatus>(lead.status);
   const [note, setNote] = useState(lead.staff_note ?? '');
   const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [error, setError] = useState('');
   const dirty = status !== lead.status || note !== (lead.staff_note ?? '');
 
@@ -133,11 +134,13 @@ function LeadCard({ lead, run, onChanged }: { lead: RelocationLead; run: Runner;
         <Button size="sm" fullWidth={false} isLoading={busy} disabled={!dirty} onClick={save}>Save</Button>
       </div>
       <div className="mt-2 flex justify-end">
-        <Button size="sm" variant="secondary" fullWidth={false} onClick={async () => {
+        <Button size="sm" variant="secondary" fullWidth={false} isLoading={opening} onClick={async () => {
+          setOpening(true);
           setError('');
-          const res = await openCase({ title: `${lead.contact_name}: move${lead.workplace ? ` to ${lead.workplace}` : ''}`.slice(0, 120), leadId: lead.id });
+          const res = await openCase({ title: `${lead.contact_name}: move${lead.workplace ? ` to ${lead.workplace}` : ''}`.slice(0, 120), leadId: lead.id })
+            .catch(() => ({ success: false as const, error: 'Could not reach the server. Check your connection and try again.' }));
           if (res.success) window.location.href = `/cases/${res.data.id}`;
-          else setError(res.error);
+          else { setOpening(false); setError(res.error); }
         }}>Open a move tracker</Button>
       </div>
       {error && <div className="mt-2"><FormAlert>{error}</FormAlert></div>}

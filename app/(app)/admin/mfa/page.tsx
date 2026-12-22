@@ -5,7 +5,7 @@ import { getAuthUser, staffNeedsMfa } from '@/lib/auth';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { MfaGate } from '@/features/admin/components/MfaGate';
 
-export const metadata = { title: 'Two-step verification · Relok', robots: { index: false } };
+export const metadata = { title: 'Two-step verification', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
 export default async function AdminMfaPage() {

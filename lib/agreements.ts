@@ -40,10 +40,16 @@ export const AGREEMENT_STEPS: { status: AgreementStatus; label: string }[] = [
 
 export const stepIndex = (s: AgreementStatus) => Math.max(0, AGREEMENT_STEPS.findIndex((x) => x.status === s))
 
-/** End date: start + months - 1 day. */
+/**
+ * End date: start + months - 1 day, the same answer as the database (migration 039). A day the target month does
+ * not have becomes its last day (31 Jan + 1 month = 28 Feb), instead of rolling over into the next month.
+ */
 export function endDate(start: string, months: number): string {
   const d = new Date(`${start}T00:00:00Z`)
+  const day = d.getUTCDate()
+  d.setUTCDate(1)
   d.setUTCMonth(d.getUTCMonth() + months)
-  d.setUTCDate(d.getUTCDate() - 1)
+  const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()
+  d.setUTCDate(Math.min(day, lastDay) - 1)
   return d.toISOString().slice(0, 10)
 }

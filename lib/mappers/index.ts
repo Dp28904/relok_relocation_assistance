@@ -35,7 +35,7 @@ function ageFrom(dateOfBirth?: string | null): number {
 
 function monthYear(iso?: string | null): string {
   return iso
-    ? new Date(iso).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
+    ? new Date(iso).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
     : 'Recently'
 }
 
@@ -124,6 +124,7 @@ export function toRoomListing(
           month: 'short',
           day: 'numeric',
           year: 'numeric',
+          timeZone: 'Asia/Kolkata',
         })
       : 'Recently',
     memberSince: monthYear(lister?.created_at),

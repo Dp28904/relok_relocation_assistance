@@ -12,7 +12,7 @@ import { viewerCompletion } from '@/lib/server/completion';
 import { CompletionBanner } from '@/features/profile/CompletionBanner';
 
 export const metadata = {
-  title: 'Matches · Relok',
+  title: 'Matches',
   description: 'Roommates ranked by how well your preferences fit.',
 };
 

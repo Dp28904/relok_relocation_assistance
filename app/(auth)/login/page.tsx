@@ -3,7 +3,7 @@ import { AuthLayout, AuthDivider } from '@/components/auth/AuthLayout';
 import { SocialAuthButtons } from '@/features/auth/components/SocialAuthButtons';
 import { EmailLoginForm } from '@/features/auth/components/EmailLoginForm';
 
-export const metadata = { title: 'Sign in · Relok' };
+export const metadata = { title: 'Sign in' };
 
 export default function LoginPage() {
   return (

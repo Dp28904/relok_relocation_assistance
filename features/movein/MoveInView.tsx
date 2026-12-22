@@ -12,11 +12,22 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { rupees, shortDate } from '@/lib/format';
 import { BOOKING_LABEL, SERVICE_CATEGORIES, categoryLabel } from '@/lib/movein';
 
+const NETWORK_ERROR = 'Could not reach the server. Check your connection and try again.';
+
 /** Move-in services (migration 042): pick a service, request it, Relok confirms with the vendor and a quote. */
 export function MoveInView({ initial }: { initial: Awaited<ReturnType<typeof getMoveIn>> }) {
   const data = useServerData(() => getMoveIn(), [], initial);
   const [cat, setCat] = useState<string>('all');
   const [book, setBook] = useState<Vendor | null>(null);
+  const [cancelling, setCancelling] = useState('');
+  const [error, setError] = useState('');
+  const cancel = async (bookingId: string) => {
+    setCancelling(bookingId); setError('');
+    const res = await cancelService({ bookingId }).catch(() => ({ success: false as const, error: NETWORK_ERROR }));
+    setCancelling('');
+    if (!res.success) setError(res.error);
+    data.reload();
+  };
   const d = data.data;
   if (!d) return <FormAlert>{data.error || 'Could not load.'}</FormAlert>;
   const vendors = d.vendors.filter((v) => cat === 'all' || v.category === cat);
@@ -27,6 +38,7 @@ export function MoveInView({ initial }: { initial: Awaited<ReturnType<typeof get
       {d.bookings.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-base font-semibold text-ink">Your bookings</h2>
+          {error && <FormAlert>{error}</FormAlert>}
           <ul className="divide-y divide-line rounded-xl border border-line bg-white">
             {d.bookings.map((b) => (
               <li key={b.id} className="px-4 py-3 text-sm">
@@ -37,7 +49,7 @@ export function MoveInView({ initial }: { initial: Awaited<ReturnType<typeof get
                   </span>
                   <Badge tone={b.status === 'confirmed' ? 'brand' : b.status === 'requested' ? 'warn' : 'neutral'}>{BOOKING_LABEL[b.status]}</Badge>
                   {(b.status === 'requested' || b.status === 'confirmed') && (
-                    <button type="button" className="text-xs text-muted underline hover:text-ink cursor-pointer" onClick={async () => { await cancelService({ bookingId: b.id }); data.reload(); }}>Cancel</button>
+                    <button type="button" disabled={!!cancelling} className="text-xs text-muted underline hover:text-ink cursor-pointer disabled:opacity-50" onClick={() => cancel(b.id)}>{cancelling === b.id ? 'Cancelling…' : 'Cancel'}</button>
                   )}
                 </div>
                 {b.status === 'requested' && <p className="mt-1 text-xs text-muted">Relok is checking with the vendor. We will confirm the time and price, usually within a working day.</p>}
@@ -96,7 +108,8 @@ function RequestDialog({ vendor, onClose, onDone }: { vendor: Vendor; onClose: (
         <Button variant="secondary" fullWidth={false} onClick={onClose}>Cancel</Button>
         <Button fullWidth={false} isLoading={busy} onClick={async () => {
           setBusy(true); setError('');
-          const res = await requestService({ vendorId: vendor.id, date: date || undefined, details: details || undefined });
+          const res = await requestService({ vendorId: vendor.id, date: date || undefined, details: details || undefined })
+            .catch(() => ({ success: false as const, error: NETWORK_ERROR }));
           setBusy(false);
           if (res.success) onDone(); else setError(res.error);
         }}>Send request</Button>

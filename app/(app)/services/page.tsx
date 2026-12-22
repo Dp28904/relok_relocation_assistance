@@ -6,7 +6,7 @@ import { PageContainer, PageHeader } from '@/components/layout/PageContainer';
 import { Badge } from '@/components/ui/Badge';
 
 export const metadata = {
-  title: 'Services · Relok',
+  title: 'Services',
   description: 'Moving services, tiffin, laundry, housekeeping and other everyday services near your home. Coming soon.',
 };
 

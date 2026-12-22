@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { FormAlert, Input } from '@/components/ui/Input';
 import { EmptyState } from '@/components/common/EmptyState';
 import { shortDate } from '@/lib/format';
+import { parseAmount } from '@/features/post/lib/form';
 import type { Runner } from '../nav';
 import { LoadingBlock } from './kit';
 import { CompanyBilling } from './CompanyBilling';
@@ -18,17 +19,19 @@ export function CompaniesPanel({ run }: { run: Runner }) {
   const [f, setF] = useState({ name: '', gstin: '', billingAddress: '', budget: '', stayMonths: '', hrEmail: '', hrName: '' });
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
+  const [busy, setBusy] = useState(false);
   const [billing, setBilling] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(''); setDone('');
+    setError(''); setDone(''); setBusy(true);
     const err = await run(() => createOrganization({
       name: f.name, gstin: f.gstin, billingAddress: f.billingAddress || undefined,
-      budget: f.budget ? Number(f.budget.replace(/\D/g, '')) : undefined, stayMonths: f.stayMonths ? Number(f.stayMonths) : undefined,
+      budget: parseAmount(f.budget) ?? undefined, stayMonths: f.stayMonths ? Number(f.stayMonths) : undefined,
       hrEmail: f.hrEmail, hrName: f.hrName || undefined,
     }), () => { setDone(`${f.name} created. ${f.hrEmail} has an invite email.`); setF({ name: '', gstin: '', billingAddress: '', budget: '', stayMonths: '', hrEmail: '', hrName: '' }); list.reload(); });
+    setBusy(false);
     if (err) setError(err);
   };
 
@@ -48,10 +51,10 @@ export function CompaniesPanel({ run }: { run: Runner }) {
           <Input label="HR contact email" type="email" value={f.hrEmail} onChange={set('hrEmail')} required />
           <Input label="HR contact name" value={f.hrName} onChange={set('hrName')} />
         </div>
-        <Button type="submit" fullWidth={false}>Create and invite HR</Button>
+        <Button type="submit" fullWidth={false} isLoading={busy}>Create and invite HR</Button>
       </form>
 
-      {list.isLoading && !list.data ? <LoadingBlock rows={2} /> : !list.data?.length ? (
+      {list.isLoading && !list.data ? <LoadingBlock rows={2} /> : list.error && !list.data ? <FormAlert>{list.error}</FormAlert> : !list.data?.length ? (
         <EmptyState icon={Building2} title="No company accounts yet" description="Create one after a sales call; leads come in through Leads." />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-line bg-white">

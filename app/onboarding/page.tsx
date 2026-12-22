@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { getViewer } from '@/lib/viewer';
 import { OnboardingFlow } from '@/features/onboarding/OnboardingFlow';
 
-export const metadata = { title: 'Set up your profile · Relok' };
+export const metadata = { title: 'Set up your profile' };
 export const dynamic = 'force-dynamic';
 
 export default async function OnboardingPage() {

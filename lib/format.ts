@@ -1,18 +1,23 @@
 // lib/format.ts — small display helpers shared by cards and detail pages (client-safe).
 
+import { indiaDaysBetween } from '@/lib/utils/dates';
+
+/** Always India time: servers run in UTC, so without it a page could show yesterday's date and then change in the browser. */
+const IST = 'Asia/Kolkata';
+
 export const rupees = (n: number | null | undefined) =>
   n == null ? '—' : `₹${Math.round(n).toLocaleString('en-IN')}`;
 
 export const shortDate = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+  iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: IST }) : '—';
 
 export const monthYear = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : '—';
+  iso ? new Date(iso).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: IST }) : '—';
 
 /** "Today", "Yesterday", "3 days ago", or a date. */
 export function relativeDay(iso: string | null | undefined) {
   if (!iso) return '';
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  const days = indiaDaysBetween(new Date(iso).getTime(), Date.now());
   if (days <= 0) return 'Today';
   if (days === 1) return 'Yesterday';
   if (days < 7) return `${days} days ago`;

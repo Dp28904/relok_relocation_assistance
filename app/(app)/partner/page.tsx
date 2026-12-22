@@ -5,7 +5,7 @@ import { getViewer } from '@/lib/viewer';
 import { getPartnerHome } from '@/actions/partner.actions';
 import { BecomeBroker, PartnerView } from '@/features/partner/PartnerView';
 
-export const metadata = { title: 'Broker partner · Relok' };
+export const metadata = { title: 'Broker partner' };
 export const dynamic = 'force-dynamic';
 
 /** Brokers (MASTER_PLAN.md step 5.2). Hidden until the 'brokers' switch is on. */

@@ -13,7 +13,7 @@ import { CompletionBanner } from '@/features/profile/CompletionBanner';
 import { featureOn } from '@/lib/features';
 
 export const metadata = {
-  title: 'Explore · Relok',
+  title: 'Explore',
   description: 'Rooms for rent and people looking for roommates.',
 };
 

@@ -56,7 +56,7 @@ export function AdminDashboardView({ isAdmin }: { isAdmin: boolean }) {
   }, []);
 
   const run: Runner = async (fn, after) => {
-    const res = await fn();
+    const res = await fn().catch(() => ({ success: false, error: 'Could not reach the server. Check your connection and try again.' }));
     if (!res.success) return res.error ?? 'That did not work. Please try again.';
     after?.();
     dash.reload(); // counters and the activity log change with every action

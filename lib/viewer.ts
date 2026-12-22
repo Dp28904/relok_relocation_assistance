@@ -48,11 +48,20 @@ async function loadViewerRow(id: string) {
     const { data } = await (await createClient()).from('users').select(VIEWER_SELECT).eq('id', id).maybeSingle()
     return data
   }
-  return unstable_cache(
-    async () => (await createAdminClient().from('users').select(VIEWER_SELECT).eq('id', id).maybeSingle()).data,
-    ['viewer', id],
-    { tags: [viewerTag(id)], revalidate: 60 }
-  )()
+  try {
+    return await unstable_cache(
+      async () => {
+        const { data, error } = await createAdminClient().from('users').select(VIEWER_SELECT).eq('id', id).maybeSingle()
+        if (error) throw error // a thrown result is not cached; returning null would show a blank tenant for a minute
+        return data
+      },
+      ['viewer', id],
+      { tags: [viewerTag(id)], revalidate: 60 }
+    )()
+  } catch (error) {
+    console.error('[viewer] could not load the member:', error instanceof Error ? error.message : (error as { message?: string })?.message)
+    return null
+  }
 }
 
 /** The signed-in member's id straight from the verified token: no database call. */

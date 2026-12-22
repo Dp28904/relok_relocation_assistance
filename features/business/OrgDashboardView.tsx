@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Check, Mail, UserPlus } from 'lucide-react';
 import { getOrgBilling, getOrgDashboard, inviteOrgMember, removeOrgMember, updateOrgMember, type OrgMember } from '@/actions/business.actions';
 import { formatRupees } from '@/lib/billing';
+import { parseAmount } from '@/features/post/lib/form';
 import { useServerData } from '@/hooks/useServerData';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -47,7 +48,7 @@ export function OrgDashboardView({ orgId, initial }: { orgId: string; initial: A
   const invite = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy('invite'); setError(''); setSent('');
-    const res = await inviteOrgMember({ orgId, email, role, name: name || undefined, budget: budget ? Number(budget.replace(/\D/g, '')) : undefined, arrival: arrival || undefined });
+    const res = await inviteOrgMember({ orgId, email, role, name: name || undefined, budget: parseAmount(budget) ?? undefined, arrival: arrival || undefined });
     setBusy('');
     if (!res.success) return setError(res.error);
     setSent(`Invite sent to ${res.data.invited}.`);
@@ -144,7 +145,7 @@ function MemberRow({ m, onChanged, busy, setBusy }: { m: OrgMember; onChanged: (
           <Input label="Budget, ₹ a month" inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value)} />
           <Input label="Arriving on" type="date" value={arrival} onChange={(e) => setArrival(e.target.value)} />
           <Button size="sm" fullWidth={false} isLoading={busy === 'save' + m.id}
-            onClick={() => run('save', () => updateOrgMember({ memberId: m.id, budget: budget ? Number(budget.replace(/\D/g, '')) : null, arrival: arrival || null }))}>Save</Button>
+            onClick={() => run('save', () => updateOrgMember({ memberId: m.id, budget: parseAmount(budget), arrival: arrival || null }))}>Save</Button>
           <Button size="sm" variant="secondary" fullWidth={false} isLoading={busy === 'remove' + m.id} onClick={() => run('remove', () => removeOrgMember({ memberId: m.id }))}>Remove from account</Button>
         </div>
       )}

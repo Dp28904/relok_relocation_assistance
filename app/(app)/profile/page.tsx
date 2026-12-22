@@ -7,7 +7,7 @@ import { featureOn } from '@/lib/features';
 import { getViewer } from '@/lib/viewer';
 
 export const metadata = {
-  title: 'Profile · Relok',
+  title: 'Profile',
   description: 'Your details, ID verification, living preferences, listings and saved rooms.',
 };
 

@@ -49,6 +49,7 @@ export function PlacesView({ initial }: { initial?: Awaited<ReturnType<typeof ge
   const [dialog, setDialog] = useState<{ place: OwnedPlace; resident?: PlaceResident } | null>(null);
   const [confirm, setConfirm] = useState<{ resident: PlaceResident; kind: 'remove' | 'decline' } | null>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState('');
   /** The place whose payment panel is open. */
   const [payFor, setPayFor] = useState<string | null>(null);
@@ -74,7 +75,7 @@ export function PlacesView({ initial }: { initial?: Awaited<ReturnType<typeof ge
   const act = async (id: string, status: 'active' | 'ended' | 'delete') => {
     setBusyId(id);
     setError('');
-    const res = await setResidentStatus({ id, status });
+    const res = await setResidentStatus({ id, status }).catch(() => ({ success: false as const, error: 'Could not reach the server. Check your connection and try again.' }));
     setBusyId('');
     if (!res.success) setError(res.error);
     else overview.reload();
@@ -83,7 +84,7 @@ export function PlacesView({ initial }: { initial?: Awaited<ReturnType<typeof ge
   const toggleListing = async (p: OwnedPlace) => {
     setBusyId(p.id);
     setError('');
-    const res = await updateProperty({ id: p.id, changes: { status: p.status === 'active' ? 'paused' : 'active' } });
+    const res = await updateProperty({ id: p.id, changes: { status: p.status === 'active' ? 'paused' : 'active' } }).catch(() => ({ success: false as const, error: 'Could not reach the server. Check your connection and try again.' }));
     setBusyId('');
     if (!res.success) failed(p, res.error);
     else overview.reload();
@@ -92,7 +93,7 @@ export function PlacesView({ initial }: { initial?: Awaited<ReturnType<typeof ge
   const lifecycle = async (p: OwnedPlace, action: 'renew' | 'rented') => {
     setBusyId(p.id);
     setError('');
-    const res = await setListingLifecycle({ id: p.id, action });
+    const res = await setListingLifecycle({ id: p.id, action }).catch(() => ({ success: false as const, error: 'Could not reach the server. Check your connection and try again.' }));
     setBusyId('');
     if (!res.success) failed(p, res.error);
     else overview.reload();
@@ -108,6 +109,7 @@ export function PlacesView({ initial }: { initial?: Awaited<ReturnType<typeof ge
 
       {overview.error && !data && <FormAlert>{overview.error}</FormAlert>}
       {error && <FormAlert>{error}</FormAlert>}
+      {notice && <FormAlert tone="success">{notice}</FormAlert>}
 
       {!data ? (
         <div className="space-y-4"><Skeleton className="h-24" /><Skeleton className="h-64" /></div>
@@ -242,7 +244,8 @@ export function PlacesView({ initial }: { initial?: Awaited<ReturnType<typeof ge
 
                   {showPay && billing && (
                     <div className="border-t border-line bg-canvas/50 px-4 py-4">
-                      <PaymentPanel key={`${p.id}-${p.payment?.id ?? 'new'}-${p.payment?.status ?? ''}`} propertyId={p.id} billing={billing} payment={p.payment} onChanged={overview.reload} />
+                      <PaymentPanel key={`${p.id}-${p.payment?.id ?? 'new'}-${p.payment?.status ?? ''}`} propertyId={p.id} billing={billing} payment={p.payment} onChanged={overview.reload}
+                        onPaid={() => { setPayFor(null); setNotice(`Payment received. ${p.title} is live for ${billing.period_days} days. Your GST invoice is in the email we just sent.`); }} />
                     </div>
                   )}
 

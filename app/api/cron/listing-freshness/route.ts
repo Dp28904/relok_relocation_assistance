@@ -66,8 +66,14 @@ export async function GET(request: Request) {
   const docs = await createAdminClient().rpc('purge_verification_documents');
   if (docs.error) console.error('[cron:listing-freshness] document purge failed:', docs.error.message);
   else if ((docs.data as string[] | null)?.length) {
-    const { error } = await createAdminClient().storage.from('documents').remove(docs.data as string[]);
-    if (error) console.error('[cron:listing-freshness] removing document files failed:', error.message);
+    const paths = docs.data as string[];
+    const { error } = await createAdminClient().storage.from('documents').remove(paths);
+    if (error) {
+      console.error('[cron:listing-freshness] removing document files failed:', error.message);
+      // The function already marked them deleted; undo that so tomorrow's run tries again instead of keeping ID papers forever.
+      const undo = await createAdminClient().from('verification_documents').update({ deleted_at: null }).in('storage_path', paths);
+      if (undo.error) console.error('[cron:listing-freshness] could not queue the documents again:', undo.error.message);
+    }
   }
 
   // Agreements (migration 039): renewal reminders 30 days before the end; police registration still to do.

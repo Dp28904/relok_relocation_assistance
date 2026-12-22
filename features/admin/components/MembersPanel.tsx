@@ -6,6 +6,7 @@ import { listUsers, setUserSuspended } from '@/actions/moderation.actions';
 import { bulkSetListingsHidden, setModerator } from '@/actions/staff.actions';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { FormAlert } from '@/components/ui/Input';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { EmptyState } from '@/components/common/EmptyState';
 import { shortDate } from '@/lib/format';
@@ -86,9 +87,10 @@ export function MembersPanel({ stats, preset, run, isAdmin }: { stats?: AdminDas
             : 'An owner is anyone with the owner role or a live listing; everyone else is a tenant.'}
       </p>
 
+      {list.error && <FormAlert>{list.error}</FormAlert>}
       {list.isLoading ? (
         <LoadingBlock rows={4} />
-      ) : list.items.length === 0 ? (
+      ) : list.items.length === 0 && list.error ? null : list.items.length === 0 ? (
         <EmptyState icon={UsersIcon} title="Nobody here" description="No members match this filter." />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-line bg-white">

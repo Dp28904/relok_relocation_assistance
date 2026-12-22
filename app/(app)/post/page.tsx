@@ -4,7 +4,7 @@ import { PostingWizard } from '@/features/post/components/PostingWizard';
 import { getViewerId } from '@/lib/viewer';
 
 export const metadata = {
-  title: 'Post a room · Relok',
+  title: 'Post a room',
   description: 'List a room or flat. Only rent and area are required.',
 };
 

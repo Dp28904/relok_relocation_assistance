@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { razorpayConfigured } from '@/lib/payments/razorpay'
 import { defineAction } from '@/lib/server/action'
 import { unwrap } from '@/lib/repositories/base'
+import { NotFoundError } from '@/lib/errors'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { emailMemberAfter } from '@/lib/server/notify'
 import { residencyConfirmedEmail, residencyRequestEmail } from '@/lib/email'
@@ -94,7 +95,7 @@ export const saveResident = defineAction(
     if (id) {
       const { data, error } = await db.from('property_residents').update(row).eq('id', id).select('id').maybeSingle()
       if (error) throw error
-      if (!data) throw new Error('not found')
+      if (!data) throw new NotFoundError('That person is not in your list any more.')
       return { id }
     }
     const { data, error } = await db
@@ -114,7 +115,7 @@ export const setResidentStatus = defineAction(
     if (status === 'delete') {
       const { data, error } = await db.from('property_residents').delete().eq('id', id).select('id').maybeSingle()
       if (error) throw error
-      if (!data) throw new Error('not found')
+      if (!data) throw new NotFoundError('That person is not in your list any more.')
       return null
     }
     // Read first so we know whether this confirms a waiting request (the owner's own RLS applies).
@@ -126,7 +127,7 @@ export const setResidentStatus = defineAction(
       .select('id')
       .maybeSingle()
     if (error) throw error
-    if (!data) throw new Error('not found')
+    if (!data) throw new NotFoundError('That person is not in your list any more.')
 
     if (status === 'active' && before?.status === 'pending' && before.user_id) {
       const { data: place } = await db.from('properties').select('title').eq('id', before.property_id).maybeSingle()

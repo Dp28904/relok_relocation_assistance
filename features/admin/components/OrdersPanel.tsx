@@ -55,7 +55,7 @@ export function OrdersPanel({ run }: { run: Runner }) {
       {list.error && <FormAlert>{list.error}</FormAlert>}
       {list.isLoading ? (
         <LoadingBlock rows={3} />
-      ) : list.items.length === 0 ? (
+      ) : list.items.length === 0 && list.error ? null : list.items.length === 0 ? (
         <EmptyState icon={CreditCard} title="No orders here" description="Online payments appear here once the Razorpay switch and keys are on." />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-line bg-white">

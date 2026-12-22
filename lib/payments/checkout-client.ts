@@ -12,6 +12,7 @@ declare global {
 
 const SCRIPT = 'https://checkout.razorpay.com/v1/checkout.js';
 let loading: Promise<void> | null = null;
+const NETWORK_ERROR = 'Could not reach the server. Check your connection and try again.';
 
 function loadCheckout(): Promise<void> {
   if (window.Razorpay) return Promise.resolve();
@@ -39,7 +40,8 @@ type Product = 'listing_30d' | 'featured_7d' | 'featured_30d' | 'tenant_priority
 
 /** Runs the whole payment. Resolves when the person closes Checkout, or when the server confirms. */
 export async function payOnline(product: Product, subjectId?: string): Promise<CheckoutResult> {
-  const started = await startCheckout({ product, subjectId });
+  // A server action rejects when the network drops. Every caller expects a result, never an exception.
+  const started = await startCheckout({ product, subjectId }).catch(() => ({ success: false as const, error: NETWORK_ERROR }));
   if (!started.success) return { status: 'failed', error: started.error };
   const o = started.data;
 
@@ -50,6 +52,9 @@ export async function payOnline(product: Product, subjectId?: string): Promise<C
   }
 
   const outcome = await new Promise<'done' | 'cancelled' | { error: string }>((resolve) => {
+    // Checkout stays open after a failed attempt and lets the person try again, so a failure is only final
+    // once they close it. Ending here would report "failed" for a payment that then goes through.
+    let lastError: string | null = null;
     const rzp = new window.Razorpay!({
       key: o.keyId,
       order_id: o.providerOrderId,
@@ -60,11 +65,11 @@ export async function payOnline(product: Product, subjectId?: string): Promise<C
       prefill: o.prefill,
       theme: { color: '#0396a6' },
       handler: () => resolve('done'),
-      modal: { ondismiss: () => resolve('cancelled'), confirm_close: true },
+      modal: { ondismiss: () => resolve(lastError ? { error: lastError } : 'cancelled'), confirm_close: true },
     });
     rzp.on('payment.failed', (r) => {
       const d = (r as { error?: { description?: string } }).error?.description;
-      resolve({ error: d || 'The payment did not go through. No money was taken.' });
+      lastError = d || 'The payment did not go through. No money was taken.';
     });
     rzp.open();
   });
@@ -75,8 +80,9 @@ export async function payOnline(product: Product, subjectId?: string): Promise<C
   // Wait for the webhook: usually a few seconds.
   for (let i = 0; i < 20; i++) {
     await new Promise((r) => setTimeout(r, i < 5 ? 1000 : 2000));
-    const s = await getOrderStatus({ orderId: o.orderId });
-    if (s.success && s.data.status === 'paid') return { status: 'paid', invoiceNo: s.data.invoice_no };
+    // A dropped request here must not look like a failed payment: keep asking, and end as 'pending'.
+    const s = await getOrderStatus({ orderId: o.orderId }).catch(() => null);
+    if (s?.success && s.data.status === 'paid') return { status: 'paid', invoiceNo: s.data.invoice_no };
   }
   return { status: 'pending' };
 }

@@ -4,12 +4,13 @@ import { Route } from 'lucide-react';
 import { PageContainer, PageHeader } from '@/components/layout/PageContainer';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Badge } from '@/components/ui/Badge';
+import { FormAlert } from '@/components/ui/Input';
 import { featureOn } from '@/lib/features';
 import { listMyCases } from '@/actions/cases.actions';
 import { STAGE_LABEL } from '@/features/cases/CaseView';
 import { shortDate } from '@/lib/format';
 
-export const metadata = { title: 'Moves · Relok' };
+export const metadata = { title: 'Moves' };
 export const dynamic = 'force-dynamic';
 
 /** Moves the viewer is part of: their own, their company's (HR), or all (staff). */
@@ -20,7 +21,9 @@ export default async function CasesPage() {
   return (
     <PageContainer width="narrow">
       <PageHeader title="Moves" description="Step-by-step trackers for relocations Relok is handling." />
-      {cases.length === 0 ? (
+      {!res.success ? (
+        <FormAlert>{res.error}</FormAlert>
+      ) : cases.length === 0 ? (
         <EmptyState icon={Route} title="No moves yet" description="When Relok handles a move for you or your company, its checklist appears here." />
       ) : (
         <ul className="divide-y divide-line rounded-xl border border-line bg-white">

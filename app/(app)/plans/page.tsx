@@ -6,7 +6,7 @@ import { getPlans } from '@/actions/checkout.actions';
 import { razorpayConfigured } from '@/lib/payments/razorpay';
 import { PlansView } from '@/features/plans/PlansView';
 
-export const metadata = { title: 'Plans · Relok' };
+export const metadata = { title: 'Plans' };
 export const dynamic = 'force-dynamic';
 
 /** Subscription plans (MASTER_PLAN.md step 5.3). Hidden until the 'subscriptions' switch is on. */

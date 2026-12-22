@@ -1,7 +1,7 @@
 import { LEGAL } from '@/lib/legal';
 import { Section } from '@/components/legal/Section';
 
-export const metadata = { title: 'Contact · Relok', description: 'Support, safety and grievance contacts.' };
+export const metadata = { title: 'Contact', description: 'Support, safety and grievance contacts.' };
 
 export default function ContactPage() {
   const rows: [string, string, string][] = [
