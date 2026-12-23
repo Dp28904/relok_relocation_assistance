@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, type DependencyList } from 'react';
+import React, { useEffect, useRef, useState, type DependencyList } from 'react';
 import { ArrowDown, ArrowUp, Download } from 'lucide-react';
 import { exportCsv } from '@/actions/staff.actions';
 import { Badge } from '@/components/ui/Badge';
@@ -148,7 +148,7 @@ export function ExportButton({ kind }: { kind: 'members' | 'listings' | 'reports
   const download = async () => {
     setBusy(true);
     setNote('');
-    const res = await exportCsv({ kind });
+    const res = await exportCsv({ kind }).catch(() => ({ success: false as const, error: 'Could not reach the server. Check your connection and try again.' }));
     setBusy(false);
     if (!res.success) return setNote(res.error);
     const url = URL.createObjectURL(new Blob([res.data.csv], { type: 'text/csv;charset=utf-8' }));
@@ -288,23 +288,32 @@ export function useAdminList<T>(load: (offset: number) => Promise<ActionResult<P
   const first = useServerData(() => load(0), deps);
   const [more, setMore] = useState<{ items: T[]; hasMore: boolean | null }>({ items: [], hasMore: null });
   const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const firstPage = useRef(first.data);
 
   // A fresh first page (new filter, or reload after an action) replaces everything.
   useEffect(() => {
+    firstPage.current = first.data;
     setMore({ items: [], hasMore: null });
+    setMoreError(null);
   }, [first.data]);
 
   const items = [...(first.data?.items ?? []), ...more.items];
   const hasMore = more.hasMore ?? first.data?.hasMore ?? false;
 
   const showMore = async () => {
+    const under = first.data;
     setLoadingMore(true);
-    const res = await load(items.length);
-    if (res.success) setMore((m) => ({ items: [...m.items, ...res.data.items], hasMore: res.data.hasMore }));
+    setMoreError(null);
+    const res = await load(items.length).catch(() => ({ success: false as const, error: 'Could not reach the server. Check your connection and try again.' }));
     setLoadingMore(false);
+    // The filter changed or the list reloaded meanwhile: these rows belong to the old list.
+    if (firstPage.current !== under) return;
+    if (!res.success) setMoreError(res.error);
+    else setMore((m) => ({ items: [...m.items, ...res.data.items], hasMore: res.data.hasMore }));
   };
 
-  return { items, hasMore, showMore, loadingMore, isLoading: first.isLoading && !first.data, error: first.error, reload: first.reload };
+  return { items, hasMore, showMore, loadingMore, isLoading: first.isLoading && !first.data, error: first.error ?? moreError, reload: first.reload };
 }
 
 export function ShowMore({ hasMore, loading, onClick }: { hasMore: boolean; loading: boolean; onClick: () => void }) {

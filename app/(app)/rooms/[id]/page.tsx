@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getViewer, getViewerId } from '@/lib/viewer';
 import { PropertiesRepository } from '@/lib/repositories/properties.repository';
 import { Id } from '@/lib/validators/common';
+import { NotFoundError } from '@/lib/errors';
 import { one } from '@/lib/mappers';
 import { rupees, shortDate, monthYear, FOOD } from '@/lib/format';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -53,14 +54,16 @@ const loadRoom = cache(async (id: string) => {
       address: location?.address ?? null,
       residents: (residents.data ?? []) as { profile_id: string; first_name: string; occupation: string | null; move_in: string | null }[],
     };
-  } catch {
-    return null;
+  } catch (e) {
+    // Only a missing (or hidden) one is a 404. A database problem shows the error page, with a way to try again.
+    if (e instanceof NotFoundError) return null;
+    throw e;
   }
 });
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const data = await loadRoom((await params).id);
-  return { title: data ? `${data.room.title} · Relok` : 'Room not found · Relok' };
+  return { title: data ? `${data.room.title}` : 'Room not found' };
 }
 
 export default async function RoomPage({ params }: { params: Promise<{ id: string }> }) {

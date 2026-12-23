@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { FormAlert } from '@/components/ui/Input';
 import { EmptyState } from '@/components/common/EmptyState';
-import { formatRupees } from '@/lib/billing';
+import { compactStatement, formatRupees, parseBankStatement } from '@/lib/billing';
 import { relativeDay } from '@/lib/format';
 import type { AdminDashboard, AdminPayment } from '@/lib/types/admin';
 import type { Runner } from '../nav';
@@ -48,11 +48,21 @@ export function PaymentsPanel({ stats, run }: { stats?: AdminDashboard['revenue'
     setImporting(true);
     setResult(null);
     setImportError('');
-    const res = await importBankStatement({ csv: await file.text() });
-    setImporting(false);
-    if (!res.success) return setImportError(res.error);
-    if (res.data.error) return setImportError(res.data.error);
-    setResult(res.data);
+    try {
+      // Read here and send only reference + amount: a real statement is larger than a server action accepts
+      // (200 KB), and the rest of it (names, balances) never needs to leave this computer.
+      const parsed = parseBankStatement(await file.text());
+      if (parsed.error) return setImportError(parsed.error);
+      if (parsed.rows.length > 5000) return setImportError('That file has more than 5,000 payments. Split it by month.');
+      const res = await importBankStatement({ csv: compactStatement(parsed.rows) });
+      if (!res.success) return setImportError(res.error);
+      if (res.data.error) return setImportError(res.data.error);
+      setResult({ ...res.data, skipped: parsed.skipped });
+    } catch {
+      return setImportError('Could not read or send that file. Check your connection and try again.');
+    } finally {
+      setImporting(false);
+    }
     list.reload();
   };
 
@@ -119,9 +129,10 @@ export function PaymentsPanel({ stats, run }: { stats?: AdminDashboard['revenue'
         Match the UTR in your bank before approving. Approve puts the listing live for 30 days and emails the owner; reject tells them why. Every decision is written to the admin log.
       </p>
 
+      {list.error && <FormAlert>{list.error}</FormAlert>}
       {list.isLoading ? (
         <LoadingBlock rows={3} />
-      ) : list.items.length === 0 ? (
+      ) : list.items.length === 0 && list.error ? null : list.items.length === 0 ? (
         <EmptyState icon={Wallet} title="Nothing here" description={view === 'submitted' ? 'No payments are waiting for you.' : 'No payments in this list.'} />
       ) : (
         <ul className="space-y-3">

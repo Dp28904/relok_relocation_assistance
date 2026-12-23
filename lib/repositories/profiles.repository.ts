@@ -99,6 +99,7 @@ export class ProfilesRepository extends BaseRepository {
       .select(ROOMMATE_SELECT)
       .not('onboarded_at', 'is', null)
       .order('created_at', { ascending: false })
+      .order('id') // tie-break, so equal timestamps never repeat or skip a person between pages
       .range(offset, offset + limit)
 
     if (filters.city) query = query.eq('city', filters.city)

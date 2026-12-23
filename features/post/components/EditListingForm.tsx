@@ -1,7 +1,7 @@
 "use client";
 
 /* Edit an existing listing: details, status and photos. Every text field is free-form. */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Loader2, Plus, Star, X } from 'lucide-react';
@@ -48,6 +48,8 @@ function mergeDetails(
   return next;
 }
 
+const NETWORK_ERROR = 'Could not reach the server. Check your connection and try again.';
+
 const textarea =
   'w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15';
 
@@ -70,6 +72,8 @@ export function EditListingForm({ listing, photos: initialPhotos }: { listing: L
   const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
 
   const [photos, setPhotos] = useState<Photo[]>(initialPhotos);
+  // router.refresh() brings the saved photos (with their ids) without losing what is typed in the form.
+  useEffect(() => setPhotos(initialPhotos), [initialPhotos]);
   const [category, setCategory] = useState<string>(PHOTO_SECTIONS[0]);
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
   const [photoError, setPhotoError] = useState('');
@@ -85,6 +89,10 @@ export function EditListingForm({ listing, photos: initialPhotos }: { listing: L
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rent || rent < 1) return setMessage({ tone: 'error', text: 'Enter the monthly rent.' });
+    const deposit = parseAmount(f.deposit);
+    const maintenance = parseAmount(f.maintenance);
+    if (f.deposit.trim() && deposit === null) return setMessage({ tone: 'error', text: 'Enter the security deposit as a number.' });
+    if (f.maintenance.trim() && maintenance === null) return setMessage({ tone: 'error', text: 'Enter the maintenance as a number.' });
     setSaving(true);
     setMessage(null);
 
@@ -96,13 +104,14 @@ export function EditListingForm({ listing, photos: initialPhotos }: { listing: L
         description: f.description,
         address: f.address,
         monthly_rent: rent,
-        security_deposit: parseAmount(f.deposit) ?? 0,
-        ...(parseAmount(f.maintenance) != null && { maintenance_fee: parseAmount(f.maintenance)! }),
+        security_deposit: deposit ?? 0,
+        // Emptying the box removes the fee (0); leaving out the key would silently keep the old one.
+        ...((maintenance !== null || listing.maintenance != null) && { maintenance_fee: maintenance ?? 0 }),
         available_from: f.availableFrom || listing.availableFrom,
         details: mergeDetails(listing.details, { services, servicesNote, landlordNote }),
         ...((listing.status === 'active') !== active && { status: active ? ('active' as const) : ('paused' as const) }),
       },
-    });
+    }).catch(() => ({ success: false as const, error: NETWORK_ERROR }));
     if (!res.success) {
       setSaving(false);
       return setMessage({ tone: 'error', text: res.error });
@@ -119,14 +128,15 @@ export function EditListingForm({ listing, photos: initialPhotos }: { listing: L
     setPhotoError('');
     setUploading({ done: 0, total: images.length });
 
-    const urls: string[] = [];
+    // Kept in the order they were chosen, whichever upload finishes first.
+    const uploaded: (string | null)[] = images.map(() => null);
     let done = 0;
     let next = 0;
     const worker = async () => {
       while (next < images.length) {
-        const file = images[next++];
+        const i = next++;
         try {
-          urls.push(await uploadImage('property-images', listing.id, file));
+          uploaded[i] = await uploadImage('property-images', listing.id, images[i]);
         } catch (err) {
           setPhotoError(err instanceof Error ? err.message : 'A photo could not be uploaded.');
         }
@@ -135,22 +145,21 @@ export function EditListingForm({ listing, photos: initialPhotos }: { listing: L
     };
     await Promise.all(Array.from({ length: Math.min(4, images.length) }, worker));
 
+    const urls = uploaded.filter((u): u is string => u !== null);
     for (let i = 0; i < urls.length; i += 40) {
       const res = await addPropertyImages({
         propertyId: listing.id,
         photos: urls.slice(i, i + 40).map((url) => ({ url, category })),
-      });
+      }).catch(() => ({ success: false as const, error: NETWORK_ERROR }));
       if (!res.success) setPhotoError(res.error);
     }
     setUploading(null);
     router.refresh();
-    // Reload to pick up the new rows (with their ids).
-    window.location.reload();
   };
 
   const removePhoto = async (photo: Photo) => {
     setPhotoError('');
-    const res = await deletePropertyImage({ imageId: photo.id });
+    const res = await deletePropertyImage({ imageId: photo.id }).catch(() => ({ success: false as const, error: NETWORK_ERROR }));
     if (res.success) setPhotos((p) => p.filter((x) => x.id !== photo.id));
     else setPhotoError(res.error);
   };
@@ -158,7 +167,7 @@ export function EditListingForm({ listing, photos: initialPhotos }: { listing: L
   const makeCover = async (photo: Photo) => {
     setPhotoError('');
     const ordered = [photo, ...photos.filter((p) => p.id !== photo.id)];
-    const res = await reorderPropertyImages({ propertyId: listing.id, imageIds: ordered.map((p) => p.id) });
+    const res = await reorderPropertyImages({ propertyId: listing.id, imageIds: ordered.map((p) => p.id) }).catch(() => ({ success: false as const, error: NETWORK_ERROR }));
     if (res.success) setPhotos(ordered);
     else setPhotoError(res.error);
   };

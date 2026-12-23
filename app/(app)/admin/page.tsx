@@ -5,7 +5,7 @@ import { getAuthUser, staffNeedsMfa } from '@/lib/auth';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { AdminDashboardView } from '@/features/admin/components/AdminDashboardView';
 
-export const metadata = { title: 'Admin · Relok' };
+export const metadata = { title: 'Admin' };
 export const dynamic = 'force-dynamic';
 
 /**

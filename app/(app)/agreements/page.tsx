@@ -4,13 +4,14 @@ import { FileSignature } from 'lucide-react';
 import { PageContainer, PageHeader } from '@/components/layout/PageContainer';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Badge } from '@/components/ui/Badge';
+import { FormAlert } from '@/components/ui/Input';
 import { featureOn } from '@/lib/features';
 import { DealTabs } from '@/features/visits/DealTabs';
 import { listMyAgreements } from '@/actions/agreements.actions';
 import { AGREEMENT_STATUS_LABEL } from '@/lib/agreements';
 import { rupees, shortDate } from '@/lib/format';
 
-export const metadata = { title: 'Visits & agreements · Relok' };
+export const metadata = { title: 'Visits & agreements' };
 export const dynamic = 'force-dynamic';
 
 /** Rent agreements (MASTER_PLAN.md step 3.2). Hidden until the 'agreements' switch is on. */
@@ -22,7 +23,9 @@ export default async function AgreementsPage() {
     <PageContainer width="narrow">
       <PageHeader title="Visits & agreements" description="Rent agreements made on Relok: agree the terms, pay the fee, sign online with Aadhaar OTP." />
       <DealTabs active="agreements" agreementsOn />
-      {list.length === 0 ? (
+      {!res.success ? (
+        <FormAlert>{res.error}</FormAlert>
+      ) : list.length === 0 ? (
         <EmptyState icon={FileSignature} title="No agreements yet" description="Start one from a visit, or from a listing you have chatted about." />
       ) : (
         <ul className="divide-y divide-line rounded-xl border border-line bg-white">

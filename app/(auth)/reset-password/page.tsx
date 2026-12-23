@@ -1,7 +1,7 @@
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { ResetPasswordForm } from '@/features/auth/components/ResetPasswordForm';
 
-export const metadata = { title: 'Set new password · Relok' };
+export const metadata = { title: 'Set new password' };
 
 export default function ResetPasswordPage() {
   return (

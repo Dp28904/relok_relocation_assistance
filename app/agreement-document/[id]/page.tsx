@@ -5,7 +5,7 @@ import { endDate, type AgreementTerms } from '@/lib/agreements';
 import { rupees } from '@/lib/format';
 import { PrintButton } from '@/app/invoice/[id]/PrintButton';
 
-export const metadata = { title: 'Leave and licence agreement · Relok', robots: { index: false } };
+export const metadata = { title: 'Leave and licence agreement', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
 const longDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

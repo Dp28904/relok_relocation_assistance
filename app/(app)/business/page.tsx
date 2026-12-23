@@ -7,14 +7,15 @@ import { featureOn } from '@/lib/features';
 import { getOrgDashboard, myOrganizations } from '@/actions/business.actions';
 import { OrgDashboardView } from '@/features/business/OrgDashboardView';
 
-export const metadata = { title: 'Company account · Relok' };
+export const metadata = { title: 'Company account' };
 export const dynamic = 'force-dynamic';
 
 /** Company accounts (MASTER_PLAN.md step 4.1). HR sees the dashboard; employees see their company; others a short pitch. */
 export default async function BusinessPage({ searchParams }: { searchParams: Promise<{ org?: string }> }) {
   if (!(await featureOn('business'))) notFound();
   const orgs = await myOrganizations();
-  const mine = orgs.success ? orgs.data : [];
+  if (!orgs.success) throw new Error(orgs.error); // not "no company": the error page offers to try again
+  const mine = orgs.data;
   const wanted = (await searchParams).org;
   const hrOrg = mine.find((o) => o.role !== 'employee' && (!wanted || o.org_id === wanted));
 

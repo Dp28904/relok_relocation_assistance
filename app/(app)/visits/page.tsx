@@ -5,7 +5,7 @@ import { listMyVisits } from '@/actions/visits.actions';
 import { VisitsView } from '@/features/visits/VisitsView';
 import { DealTabs } from '@/features/visits/DealTabs';
 
-export const metadata = { title: 'Visits & agreements · Relok' };
+export const metadata = { title: 'Visits & agreements' };
 export const dynamic = 'force-dynamic';
 
 /** Visits (MASTER_PLAN.md step 3.1). Hidden until the 'visits' switch is on. */

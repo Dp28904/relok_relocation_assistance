@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { ForgotPasswordForm } from '@/features/auth/components/ForgotPasswordForm';
 
-export const metadata = { title: 'Reset password · Relok' };
+export const metadata = { title: 'Reset password' };
 
 export default function ForgotPasswordPage() {
   return (

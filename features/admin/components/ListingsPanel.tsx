@@ -8,6 +8,7 @@ import { featureListingFree } from '@/actions/billing.actions';
 import { bulkSetListingsHidden } from '@/actions/staff.actions';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { FormAlert } from '@/components/ui/Input';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { EmptyState } from '@/components/common/EmptyState';
 import { rupees, shortDate } from '@/lib/format';
@@ -73,9 +74,10 @@ export function ListingsPanel({ stats, preset, run, isAdmin }: { stats?: AdminDa
       )}
       <p className="text-xs text-faint">{BLURB[tab]}</p>
 
+      {list.error && <FormAlert>{list.error}</FormAlert>}
       {list.isLoading ? (
         <LoadingBlock rows={4} />
-      ) : list.items.length === 0 ? (
+      ) : list.items.length === 0 && list.error ? null : list.items.length === 0 ? (
         <EmptyState icon={Home} title="No listings here" description="No listings match this filter." />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-line bg-white">

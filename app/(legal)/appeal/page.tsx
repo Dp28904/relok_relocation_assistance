@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { AppealForm } from '@/features/support/AppealForm';
 
-export const metadata = { title: 'Ask us to review a suspension · Relok', description: 'Ask the Relok team to review a suspended account.' };
+export const metadata = { title: 'Ask us to review a suspension', description: 'Ask the Relok team to review a suspended account.' };
 
 export default function AppealPage() {
   return (

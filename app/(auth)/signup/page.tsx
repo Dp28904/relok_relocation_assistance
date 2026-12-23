@@ -3,7 +3,7 @@ import { AuthLayout, AuthDivider } from '@/components/auth/AuthLayout';
 import { SocialAuthButtons } from '@/features/auth/components/SocialAuthButtons';
 import { EmailSignupForm } from '@/features/auth/components/EmailSignupForm';
 
-export const metadata = { title: 'Create account · Relok' };
+export const metadata = { title: 'Create account' };
 
 export default function SignupPage() {
   return (

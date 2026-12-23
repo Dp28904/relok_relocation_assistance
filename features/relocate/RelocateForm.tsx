@@ -6,9 +6,10 @@ import { Building2, UserRound } from 'lucide-react';
 import { submitRelocationRequest } from '@/actions/relocation.actions';
 import { Button } from '@/components/ui/Button';
 import { FormAlert, Input, inputClasses, selectClasses } from '@/components/ui/Input';
+import { parseAmount } from '@/features/post/lib/form';
 import { RELOCATION_SERVICES, WORKPLACES, type RelocationService } from '@/lib/relocation';
 
-const toInt = (v: string) => (v.trim() === '' ? undefined : Number(v.replace(/[^\d]/g, '')));
+const toInt = (v: string) => parseAmount(v) ?? undefined;
 
 export interface RelocatePrefill {
   name?: string;

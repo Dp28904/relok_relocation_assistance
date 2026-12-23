@@ -53,7 +53,7 @@ export function Modal({
         aria-labelledby="modal-title"
         tabIndex={-1}
         onMouseDown={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-xl bg-white shadow-xl outline-none"
+        className="flex max-h-full w-full max-w-md flex-col rounded-xl bg-white shadow-xl outline-none"
       >
         <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
           <div>
@@ -71,7 +71,7 @@ export function Modal({
             <X className="size-4" aria-hidden />
           </button>
         </div>
-        {children && <div className="px-5 py-4">{children}</div>}
+        {children && <div className="min-h-0 overflow-y-auto px-5 py-4">{children}</div>}
         {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
       </div>
     </div>

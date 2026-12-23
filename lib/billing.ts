@@ -115,3 +115,7 @@ export function parseBankStatement(csv: string): ParsedStatement {
   }
   return { rows, skipped }
 }
+
+/** Rows back to the smallest CSV parseBankStatement reads: 5,000 payments fit well inside one request. */
+export const compactStatement = (rows: BankRow[]) =>
+  ['UTR,Amount', ...rows.map((r) => `${r.utr},${(r.amountPaise / 100).toFixed(2)}`)].join('\n')

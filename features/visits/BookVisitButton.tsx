@@ -7,14 +7,10 @@ import { requestVisit } from '@/actions/visits.actions';
 import { Button } from '@/components/ui/Button';
 import { FormAlert, inputClasses } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { indiaSlot, indiaSlotToIso } from '@/lib/utils/dates';
 
-/** "2026-12-12T17:30" for a datetime-local input, rounded up to the next half hour, at least 3 hours ahead. */
-function defaultSlot(daysAhead: number) {
-  const d = new Date(Date.now() + 3 * 3600_000 + daysAhead * 86_400_000);
-  d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
+/** A half-hour slot in India time, at least 3 hours ahead. The homes are in India, but the person may not be yet. */
+const defaultSlot = (daysAhead: number) => indiaSlot(Date.now() + 3 * 3600_000 + daysAhead * 86_400_000);
 
 /**
  * "Book a visit" (migration 037): in person or by video, up to three suggested times. The owner picks one.
@@ -31,10 +27,11 @@ export function BookVisitButton({ listingId, ownerFirstName }: { listingId: stri
 
   const send = async () => {
     setError('');
-    const chosen = times.filter(Boolean).map((t) => new Date(t).toISOString());
+    const chosen = times.filter(Boolean).map(indiaSlotToIso);
     if (!chosen.length) return setError('Suggest at least one time.');
     setBusy(true);
-    const res = await requestVisit({ propertyId: listingId, kind, times: chosen, note: note || undefined });
+    const res = await requestVisit({ propertyId: listingId, kind, times: chosen, note: note || undefined })
+      .catch(() => ({ success: false as const, error: 'Could not reach the server. Check your connection and try again.' }));
     setBusy(false);
     if (res.success) setSent(true);
     else setError(res.error);
@@ -76,9 +73,9 @@ export function BookVisitButton({ listingId, ownerFirstName }: { listingId: stri
             ))}
           </div>
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium text-ink">Times that work for you</legend>
+            <legend className="text-sm font-medium text-ink">Times that work for you (India time)</legend>
             {times.map((t, i) => (
-              <input key={i} type="datetime-local" aria-label={`Time ${i + 1}`} value={t} min={defaultSlot(0).slice(0, 16)}
+              <input key={i} type="datetime-local" aria-label={`Time ${i + 1}`} value={t} min={defaultSlot(0)}
                 onChange={(e) => setTimes((all) => all.map((x, j) => (j === i ? e.target.value : x)))} className={inputClasses} />
             ))}
           </fieldset>

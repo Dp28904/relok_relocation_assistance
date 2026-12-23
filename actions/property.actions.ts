@@ -5,7 +5,7 @@ import { defineAction } from '@/lib/server/action'
 import { PropertiesRepository } from '@/lib/repositories/properties.repository'
 import { FavoritesRepository } from '@/lib/repositories/favorites.repository'
 import { Id, StorageUrl } from '@/lib/validators/common'
-import { PropertySchema } from '@/lib/validators/schemas'
+import { PropertySchema, PropertyUpdateSchema } from '@/lib/validators/schemas'
 import { STORAGE_BUCKETS } from '@/lib/constants'
 import { STAY_INCLUDE_KEYS } from '@/lib/stays'
 import { ForbiddenError } from '@/lib/errors'
@@ -48,7 +48,7 @@ export const updateProperty = defineAction(
     name: 'updateProperty',
     input: z.object({
       id: Id,
-      changes: ListingInput.partial()
+      changes: PropertyUpdateSchema
         .extend({ status: z.enum(['active', 'paused']).optional() })
         .refine((c) => Object.keys(c).length > 0, 'Nothing to update'),
     }),

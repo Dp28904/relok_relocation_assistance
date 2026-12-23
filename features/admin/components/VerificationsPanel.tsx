@@ -18,6 +18,7 @@ const KIND = { identity: 'Aadhaar', pan: 'PAN', ownership: 'Owner verified', bro
 export function VerificationsPanel({ run }: { run: Runner }) {
   const q = useServerData(() => staffVerificationQueue(), []);
   if (q.isLoading && !q.data) return <LoadingBlock rows={2} />;
+  if (q.error && !q.data) return <FormAlert>{q.error}</FormAlert>;
   if (!q.data?.length) return <EmptyState icon={BadgeCheck} title="Nothing to review" description="Uploaded Aadhaar, PAN, ownership and broker documents, and DigiLocker checks whose name did not match, appear here." />;
   return <ul className="space-y-3">{q.data.map((v) => <Item key={v.id} v={v} run={run} onDone={q.reload} />)}</ul>;
 }
@@ -25,9 +26,11 @@ export function VerificationsPanel({ run }: { run: Runner }) {
 function Item({ v, run, onDone }: { v: QueueItem; run: Runner; onDone: () => void }) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState<'' | 'approve' | 'reject'>('');
   const decide = async (approve: boolean) => {
-    setError('');
+    setError(''); setBusy(approve ? 'approve' : 'reject');
     const err = await run(() => staffDecideVerification({ id: v.id, approve, reason: reason || undefined }), onDone);
+    setBusy('');
     if (err) setError(err);
   };
   return (
@@ -43,7 +46,7 @@ function Item({ v, run, onDone }: { v: QueueItem; run: Runner; onDone: () => voi
         <div className="mt-2 flex flex-wrap gap-2">
           {v.documents.map((d, i) => (
             <button key={d.id} type="button" className="text-brand underline cursor-pointer" onClick={async () => {
-              const res = await staffOpenDocument({ documentId: d.id });
+              const res = await staffOpenDocument({ documentId: d.id }).catch(() => ({ success: false as const, error: 'Could not reach the server. Check your connection and try again.' }));
               if (res.success) window.open(res.data.url, '_blank', 'noopener'); else setError(res.error);
             }}>Open file {i + 1}</button>
           ))}
@@ -53,8 +56,8 @@ function Item({ v, run, onDone }: { v: QueueItem; run: Runner; onDone: () => voi
       {error && <div className="mt-2"><FormAlert>{error}</FormAlert></div>}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Reason (needed to reject)" className={`${inputClasses} max-w-sm`} />
-        <Button size="sm" fullWidth={false} onClick={() => decide(true)}>Approve</Button>
-        <Button size="sm" variant="secondary" fullWidth={false} onClick={() => decide(false)}>Reject</Button>
+        <Button size="sm" fullWidth={false} isLoading={busy === 'approve'} disabled={!!busy} onClick={() => decide(true)}>Approve</Button>
+        <Button size="sm" variant="secondary" fullWidth={false} isLoading={busy === 'reject'} disabled={!!busy} onClick={() => decide(false)}>Reject</Button>
       </div>
     </li>
   );

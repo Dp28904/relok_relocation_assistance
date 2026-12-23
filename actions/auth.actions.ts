@@ -260,8 +260,11 @@ export const updatePassword = defineAction(
       const { error } = await db.auth.signInWithPassword({
         email: user.email,
         password: data.currentPassword,
+        options: { captchaToken: data.captchaToken },
       })
       if (error) {
+        // Only a wrong password is a wrong password: a CAPTCHA, rate-limit or network problem says so itself.
+        if (error.code !== 'invalid_credentials' && (error.code || error.status !== 400)) throw error
         await record(failedLogins(user.email))
         throw new ValidationError('Current password is incorrect.')
       }

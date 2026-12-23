@@ -30,17 +30,29 @@ export function DealRoom({ id, initial, canPayOnline, canSign }: {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  /** The fee was paid in Checkout but the server has not confirmed it yet: do not offer to pay again. */
+  const [feePending, setFeePending] = useState(false);
+  /** Version of the terms (its hash) that has edits on screen that are not saved yet. */
+  const [dirtyHash, setDirtyHash] = useState<string | null>(null);
   const a = data.data;
   if (!a) return <FormAlert>{data.error || 'Agreement not found.'}</FormAlert>;
 
   const run: Run = async (label, fn) => {
     setBusy(label);
     setError('');
-    const res = await fn();
+    const res = await fn().catch(() => ({ success: false, error: 'Could not reach the server. Check your connection and try again.' }));
     setBusy('');
     if (!res.success) setError(res.error ?? 'That did not work.');
     data.reload();
   };
+
+  const payFee = (label: string, product: 'agreement_share' | 'agreement_full') =>
+    run(label, async () => {
+      const r = await payOnline(product, a.id);
+      if (r.status === 'pending') setFeePending(true);
+      return r.status === 'failed' ? { success: false, error: r.error } : { success: true };
+    });
+  const unsaved = dirtyHash === a.terms_hash;
 
   const me = a.myRole === 'admin' ? null : a.parties.find((p) => p.role === a.myRole);
   const other = a.parties.find((p) => p.role !== a.myRole);
@@ -70,7 +82,7 @@ export function DealRoom({ id, initial, canPayOnline, canSign }: {
 
       {error && <FormAlert>{error}</FormAlert>}
 
-      {a.status === 'draft' && a.myRole !== 'admin' && <TermsEditor a={a} run={run} busy={busy} />}
+      {a.status === 'draft' && a.myRole !== 'admin' && <TermsEditor key={a.terms_hash} a={a} run={run} busy={busy} onDirty={(on) => setDirtyHash(on ? a.terms_hash : null)} />}
       {a.status !== 'draft' && <TermsSummary t={a.terms} />}
 
       {/* Accept */}
@@ -84,10 +96,11 @@ export function DealRoom({ id, initial, canPayOnline, canSign }: {
             You: {me.accepted_hash === a.terms_hash ? 'accepted' : 'not yet'} · {otherName}: {other?.accepted_hash === a.terms_hash ? 'accepted' : 'not yet'}
           </p>
           {me.accepted_hash !== a.terms_hash && (
-            <Button className="mt-3" fullWidth={false} isLoading={busy === 'accept'} onClick={() => run('accept', () => acceptAgreementTerms({ id: a.id, hash: a.terms_hash }))}>
+            <Button className="mt-3" fullWidth={false} isLoading={busy === 'accept'} disabled={unsaved || !!busy} onClick={() => run('accept', () => acceptAgreementTerms({ id: a.id, hash: a.terms_hash }))}>
               I accept these terms
             </Button>
           )}
+          {unsaved && <p className="mt-2 text-muted">You have changes that are not saved. Save them first, so that you accept what you see.</p>}
         </section>
       )}
 
@@ -100,12 +113,14 @@ export function DealRoom({ id, initial, canPayOnline, canSign }: {
           </p>
           {a.myRole !== 'admin' && (a.myPaidShare ? (
             <p className="mt-2 font-medium text-ink">You have paid. Waiting for {otherName} to pay their share.</p>
+          ) : feePending ? (
+            <p role="status" className="mt-2 font-medium text-ink">Payment received, confirming with the bank. This usually takes a minute; no need to pay again.</p>
           ) : canPayOnline ? (
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button fullWidth={false} isLoading={busy === 'share'} onClick={() => run('share', async () => { const r = await payOnline('agreement_share', a.id); return r.status === 'failed' ? { success: false, error: r.error } : { success: true }; })}>
+              <Button fullWidth={false} isLoading={busy === 'share'} disabled={!!busy} onClick={() => payFee('share', 'agreement_share')}>
                 Pay my share, ₹249
               </Button>
-              <Button variant="secondary" fullWidth={false} isLoading={busy === 'full'} onClick={() => run('full', async () => { const r = await payOnline('agreement_full', a.id); return r.status === 'failed' ? { success: false, error: r.error } : { success: true }; })}>
+              <Button variant="secondary" fullWidth={false} isLoading={busy === 'full'} disabled={!!busy} onClick={() => payFee('full', 'agreement_full')}>
                 Pay the whole fee, ₹499
               </Button>
             </div>
@@ -208,7 +223,7 @@ function TermsSummary({ t }: { t: AgreementTerms }) {
   );
 }
 
-function TermsEditor({ a, run, busy }: { a: AgreementView; run: Run; busy: string }) {
+function TermsEditor({ a, run, busy, onDirty }: { a: AgreementView; run: Run; busy: string; onDirty: (unsaved: boolean) => void }) {
   const t = a.terms;
   const [f, setF] = useState({
     rent: String(t.rent), deposit: String(t.deposit), maintenance: String(t.maintenance ?? 0), start_date: t.start_date,
@@ -216,15 +231,22 @@ function TermsEditor({ a, run, busy }: { a: AgreementView; run: Run; busy: strin
     rent_due_day: String(t.rent_due_day ?? 5), occupants: String(t.occupants ?? 1), furnishing: t.furnishing ?? '',
     extra_clauses: t.extra_clauses ?? '', owner_address: t.owner_address ?? '', tenant_address: t.tenant_address ?? '',
   });
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setF((x) => ({ ...x, [k]: e.target.value }));
+    onDirty(true);
+  };
   const n = (v: string) => Number(v.replace(/[^\d.]/g, '')) || 0;
   const save = () =>
-    run('save', () => updateAgreementTerms({ id: a.id, terms: {
+    run('save', async () => {
+      const res = await updateAgreementTerms({ id: a.id, terms: {
       rent: n(f.rent), deposit: n(f.deposit), maintenance: n(f.maintenance), start_date: f.start_date, months: n(f.months),
       notice_days: n(f.notice_days), lock_in_months: n(f.lock_in_months), rent_due_day: n(f.rent_due_day), occupants: n(f.occupants),
       furnishing: f.furnishing || undefined, extra_clauses: f.extra_clauses || undefined,
       owner_address: f.owner_address || undefined, tenant_address: f.tenant_address || undefined,
-    } }));
+      } });
+      if (res.success) onDirty(false);
+      return res;
+    });
   const mineAddress = a.myRole === 'owner' ? 'owner_address' : 'tenant_address';
 
   return (

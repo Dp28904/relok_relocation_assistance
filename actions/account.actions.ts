@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { ForbiddenError } from '@/lib/errors'
 import { NoInput } from '@/lib/validators/common'
 import { invalidateViewer } from '@/lib/viewer'
+import { fetchAll } from '@/lib/utils/fetch-all'
 
 const HOUR = 60 * 60
 
@@ -39,13 +40,16 @@ export const exportMyData = defineAction(
 
     const conversationIds = (participations.data ?? []).map((p) => p.conversation_id)
     const messages = conversationIds.length
-      ? await db
-          .from('messages')
-          .select('conversation_id, sender_id, content, created_at')
-          .in('conversation_id', conversationIds)
-          .order('created_at', { ascending: false })
-          .limit(5000)
-      : { data: [] }
+      ? await fetchAll(5000, (from, to) =>
+          db
+            .from('messages')
+            .select('conversation_id, sender_id, content, created_at')
+            .in('conversation_id', conversationIds)
+            .order('created_at', { ascending: false })
+            .order('id')
+            .range(from, to)
+        )
+      : []
 
     return {
       exportedAt: new Date().toISOString(),
@@ -58,20 +62,26 @@ export const exportMyData = defineAction(
       blockedMembers: blocks.data ?? [],
       reportsYouFiled: reports.data ?? [],
       feedbackYouSent: feedback.data ?? [],
-      messages: messages.data ?? [],
+      messages,
     }
   }
 )
 
-/** Removes every file in a storage folder, in pages. Best effort. */
+/** Removes every file in a storage folder and its subfolders, in pages. Best effort. */
 async function removeFolder(admin: ReturnType<typeof createAdminClient>, bucket: string, folder: string) {
   for (let guard = 0; guard < 20; guard++) {
-    const { data } = await admin.storage.from(bucket).list(folder, { limit: 1000 })
+    const { data, error: listError } = await admin.storage.from(bucket).list(folder, { limit: 1000 })
+    if (listError) console.warn(`[account] storage listing failed for ${bucket}/${folder}:`, listError.message)
     if (!data || data.length === 0) return
-    const { error } = await admin.storage.from(bucket).remove(data.map((f) => `${folder}/${f.name}`))
-    if (error) {
-      console.warn(`[account] storage cleanup failed for ${bucket}/${folder}:`, error.message)
-      return
+    // Storage lists a subfolder as an entry without an id; remove() only deletes files.
+    const files = data.filter((f) => f.id)
+    for (const sub of data.filter((f) => !f.id)) await removeFolder(admin, bucket, `${folder}/${sub.name}`)
+    if (files.length > 0) {
+      const { error } = await admin.storage.from(bucket).remove(files.map((f) => `${folder}/${f.name}`))
+      if (error) {
+        console.warn(`[account] storage cleanup failed for ${bucket}/${folder}:`, error.message)
+        return
+      }
     }
     if (data.length < 1000) return
   }
@@ -102,6 +112,9 @@ export const deleteMyAccount = defineAction(
     const { data: owned } = await admin.from('properties').select('id').eq('owner_id', user.id)
     await Promise.all([
       removeFolder(admin, 'avatars', user.id),
+      // ID and ownership papers, {user}/{verification}/{file}. Their database rows cascade with the account, so the
+      // daily purge would never find these files again.
+      removeFolder(admin, 'documents', user.id),
       ...(owned ?? []).map((p) => removeFolder(admin, 'property-images', p.id)),
     ])
 

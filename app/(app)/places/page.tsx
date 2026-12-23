@@ -8,7 +8,7 @@ import { viewerCompletion } from '@/lib/server/completion';
 import { CompletionBanner } from '@/features/profile/CompletionBanner';
 
 export const metadata = {
-  title: 'My places · Relok',
+  title: 'My places',
   description: 'Your places, who lives in them, and the services you offer.',
 };
 

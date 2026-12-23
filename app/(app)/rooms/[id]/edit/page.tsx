@@ -10,7 +10,7 @@ import { StayTermsForm } from '@/features/post/components/StayTermsForm';
 import { featureOn } from '@/lib/features';
 import { one } from '@/lib/mappers';
 
-export const metadata = { title: 'Edit listing · Relok' };
+export const metadata = { title: 'Edit listing' };
 export const dynamic = 'force-dynamic';
 
 /** Owners only. Anyone else, or a deleted listing, gets a 404. */

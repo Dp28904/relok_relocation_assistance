@@ -2,7 +2,7 @@ import { Logo } from '@/components/layout/Logo';
 import { previewConsent } from '@/actions/partner.actions';
 import { ConsentForm } from './ConsentForm';
 
-export const metadata = { title: 'Approve a listing · Relok', robots: { index: false } };
+export const metadata = { title: 'Approve a listing', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
 /** Public (migration 046): the owner approves or declines a broker's listing of their property. No account needed. */

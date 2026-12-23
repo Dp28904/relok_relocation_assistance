@@ -6,6 +6,7 @@ import { Inbox } from 'lucide-react';
 import { listReports, setListingHidden, setUserSuspended, updateReportStatus } from '@/actions/moderation.actions';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { FormAlert } from '@/components/ui/Input';
 import { selectClasses } from '@/components/ui/Input';
 import { EmptyState } from '@/components/common/EmptyState';
 import { relativeDay } from '@/lib/format';
@@ -79,9 +80,10 @@ export function ReportsPanel({ stats, preset, run, isAdmin }: { stats?: AdminDas
         <p className="self-center text-xs text-faint sm:ml-auto">Newest first. Resolve when you took action; dismiss if nothing was wrong. Closing a report emails the person who filed it (never your internal note).</p>
       </div>
 
+      {list.error && <FormAlert>{list.error}</FormAlert>}
       {list.isLoading ? (
         <LoadingBlock rows={3} />
-      ) : list.items.length === 0 ? (
+      ) : list.items.length === 0 && list.error ? null : list.items.length === 0 ? (
         <EmptyState icon={Inbox} title="Nothing here" description="No reports match this filter." />
       ) : (
         <ul className="space-y-3">

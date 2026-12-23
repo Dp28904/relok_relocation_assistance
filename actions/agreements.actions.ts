@@ -58,14 +58,18 @@ async function names(db: Db, ids: (string | null)[]) {
 }
 
 async function loadAgreement(db: Db, id: string, userId: string, isAdmin: boolean): Promise<AgreementView> {
-  const { data: a } = await db.from('agreements').select('*, properties(id, title, locality, city)').eq('id', id).maybeSingle()
+  const { data: a, error } = await db.from('agreements').select('*, properties(id, title, locality, city)').eq('id', id).maybeSingle()
+  if (error) throw error
   if (!a) throw new NotFoundError('Agreement not found.')
-  const [{ data: parties }, { data: events }, { data: myShare }, nm] = await Promise.all([
+  const [{ data: parties, error: partiesError }, { data: events, error: eventsError }, { data: myShare, error: shareError }, nm] = await Promise.all([
     db.from('agreement_parties').select('role, accepted_hash, signed_at').eq('agreement_id', id),
     db.from('agreement_events').select('event, created_at').eq('agreement_id', id).order('id', { ascending: true }),
     db.from('orders').select('id').eq('subject_id', id).eq('user_id', userId).eq('status', 'paid').limit(1),
     names(db, [a.owner_id, a.tenant_id]),
   ])
+  // Never guess here: a failed read of the share would offer to pay the fee a second time.
+  const failed = partiesError ?? eventsError ?? shareError
+  if (failed) throw failed
   const prop = (Array.isArray(a.properties) ? a.properties[0] : a.properties) as { id: string; title: string; locality: string | null; city: string } | null
   return {
     id: a.id,

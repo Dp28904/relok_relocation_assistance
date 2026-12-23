@@ -6,7 +6,7 @@ import { SafePath } from '@/lib/validators/common';
 import { VerifyPhoneForm } from '@/features/phone/VerifyPhoneForm';
 import { testShortcutsAllowed } from '@/lib/test-shortcuts';
 
-export const metadata = { title: 'Verify your mobile number · Relok' };
+export const metadata = { title: 'Verify your mobile number' };
 export const dynamic = 'force-dynamic';
 
 /**

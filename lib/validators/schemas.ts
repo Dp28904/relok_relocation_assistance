@@ -93,7 +93,16 @@ export const PropertySchema = z.object({
   details: ListingDetailsSchema.optional(),
 })
 
-export const PropertyUpdateSchema = PropertySchema.partial()
+/**
+ * A partial edit. The yes/no fields are declared again without their defaults: Zod fills a default in even
+ * under .partial(), so sending only { status: 'paused' } used to switch parking, balcony, pets and smoking off.
+ */
+export const PropertyUpdateSchema = PropertySchema.extend({
+  balcony: z.boolean(),
+  parking: z.boolean(),
+  smoking_allowed: z.boolean(),
+  pets_allowed: z.boolean(),
+}).partial()
 
 // Inquiry
 export const InquirySchema = z.object({
@@ -212,6 +221,8 @@ export const UpdatePasswordSchema = z
     confirmPassword: z.string(),
     /** Required unless the session came from a password-reset link. */
     currentPassword: ExistingPasswordSchema.optional(),
+    /** Checking the current password is a sign-in, so it needs one when CAPTCHA is on. */
+    captchaToken: CaptchaToken,
   })
   .refine((d) => d.password === d.confirmPassword, {
     message: "Passwords don't match",

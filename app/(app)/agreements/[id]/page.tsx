@@ -7,7 +7,7 @@ import { razorpayConfigured } from '@/lib/payments/razorpay';
 import { esignProvider } from '@/lib/esign';
 import { DealRoom } from '@/features/agreements/DealRoom';
 
-export const metadata = { title: 'Rent agreement · Relok' };
+export const metadata = { title: 'Rent agreement' };
 export const dynamic = 'force-dynamic';
 
 /** The deal room for one agreement. Parties (and admins) only: anyone else gets a 404 from Row Level Security. */
@@ -15,7 +15,10 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!Id.safeParse(id).success || !(await featureOn('agreements'))) notFound();
   const [initial, payGateway] = await Promise.all([getAgreement({ id }), featureOn('billing_gateway')]);
-  if (!initial.success) notFound();
+  if (!initial.success) {
+    if (initial.code === 'NOT_FOUND') notFound();
+    throw new Error(initial.error); // a passing problem: the error page offers to try again
+  }
   const provider = esignProvider();
   return (
     <PageContainer width="narrow">

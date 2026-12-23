@@ -11,6 +11,7 @@ import { applySuspension } from '@/lib/server/staff'
 import { emailMemberAfter } from '@/lib/server/notify'
 import { appealDecisionEmail } from '@/lib/email'
 import { invalidateViewer } from '@/lib/viewer'
+import { fetchAll } from '@/lib/utils/fetch-all'
 import { enabledFeatures, FEATURES } from '@/lib/features'
 import { toCsv, type Cell } from '@/lib/utils/csv'
 import { Id, NoInput, OptionalText, Paging } from '@/lib/validators/common'
@@ -125,13 +126,15 @@ export const exportCsv = defineAction(
   async ({ kind }, { db, user }) => {
     const admin = createAdminClient()
 
-    const { data: users, error: usersError } = await admin
-      .from('users')
-      .select('id, email, role, is_active, is_moderator, created_at, profiles(full_name, city, locality, onboarded_at)')
-      .order('created_at', { ascending: false })
-      .limit(EXPORT_LIMIT)
-    if (usersError) throw usersError
-    const byId = new Map((users ?? []).map((u) => [u.id, u]))
+    const users = await fetchAll(EXPORT_LIMIT, (from, to) =>
+      admin
+        .from('users')
+        .select('id, email, role, is_active, is_moderator, created_at, profiles(full_name, city, locality, onboarded_at)')
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to)
+    )
+    const byId = new Map(users.map((u) => [u.id, u]))
     const nameOf = (id: string | null) => {
       const u = id ? byId.get(id) : undefined
       const p = Array.isArray(u?.profiles) ? u?.profiles[0] : u?.profiles
@@ -143,52 +146,58 @@ export const exportCsv = defineAction(
     let total = 0
 
     if (kind === 'members') {
-      const { data: listers } = await admin.from('properties').select('owner_id').neq('status', 'deleted').limit(20_000)
-      const owners = new Set((listers ?? []).map((l) => l.owner_id))
+      const listers = await fetchAll(20_000, (from, to) => admin.from('properties').select('owner_id').neq('status', 'deleted').order('id').range(from, to))
+      const owners = new Set(listers.map((l) => l.owner_id))
       headers = ['Name', 'Email', 'Type', 'Moderator', 'Status', 'City', 'Area', 'Profile finished', 'Joined']
-      rows = (users ?? []).map((u) => {
+      rows = users.map((u) => {
         const p = Array.isArray(u.profiles) ? u.profiles[0] : u.profiles
         const type = u.role === 'admin' ? 'Admin' : u.role === 'owner' || owners.has(u.id) ? 'Owner' : 'Tenant'
         return [p?.full_name, u.email, type, u.is_moderator ? 'Yes' : 'No', u.is_active ? 'Active' : 'Suspended', p?.city, p?.locality, p?.onboarded_at ? 'Yes' : 'No', u.created_at]
       })
       total = rows.length
     } else if (kind === 'listings') {
-      const { data, error } = await admin
-        .from('properties')
-        .select('id, title, city, locality, property_type, monthly_rent, security_deposit, status, moderation_hidden, created_at, last_confirmed_at, filled_at, auto_paused_at, owner_id')
-        .order('created_at', { ascending: false })
-        .limit(EXPORT_LIMIT)
-      if (error) throw error
+      const data = await fetchAll(EXPORT_LIMIT, (from, to) =>
+        admin
+          .from('properties')
+          .select('id, title, city, locality, property_type, monthly_rent, security_deposit, status, moderation_hidden, created_at, last_confirmed_at, filled_at, auto_paused_at, owner_id')
+          .order('created_at', { ascending: false })
+          .order('id')
+          .range(from, to)
+      )
       headers = ['Title', 'City', 'Area', 'Type', 'Rent', 'Deposit', 'State', 'Hidden by moderator', 'Owner', 'Owner email', 'Posted', 'Last confirmed']
-      rows = (data ?? []).map((l) => {
+      rows = data.map((l) => {
         const owner = nameOf(l.owner_id)
         const state = l.status === 'deleted' ? 'Deleted' : l.status === 'active' ? 'Live' : l.filled_at ? 'Rented' : l.auto_paused_at ? 'Expired' : 'Paused'
         return [l.title, l.city, l.locality, l.property_type, l.monthly_rent, l.security_deposit, state, l.moderation_hidden ? 'Yes' : 'No', owner.name, owner.email, l.created_at, l.last_confirmed_at]
       })
       total = rows.length
     } else if (kind === 'payments') {
-      const { data, error } = await admin
-        .from('listing_payments')
-        .select('reference, status, amount_paise, utr, created_at, submitted_at, decided_at, decision_note, owner_id, properties(title)')
-        .order('created_at', { ascending: false })
-        .limit(EXPORT_LIMIT)
-      if (error) throw error
+      const data = await fetchAll(EXPORT_LIMIT, (from, to) =>
+        admin
+          .from('listing_payments')
+          .select('reference, status, amount_paise, utr, created_at, submitted_at, decided_at, decision_note, owner_id, properties(title)')
+          .order('created_at', { ascending: false })
+          .order('id')
+          .range(from, to)
+      )
       headers = ['Reference', 'Status', 'Amount (Rs)', 'UTR', 'Owner', 'Owner email', 'Listing', 'Requested', 'UTR sent', 'Decided', 'Note']
-      rows = (data ?? []).map((p) => {
+      rows = data.map((p) => {
         const owner = nameOf(p.owner_id)
         const title = Array.isArray(p.properties) ? p.properties[0]?.title : (p.properties as { title: string } | null)?.title
         return [p.reference, p.status, p.amount_paise / 100, p.utr, owner.name, owner.email, title, p.created_at, p.submitted_at, p.decided_at, p.decision_note]
       })
       total = rows.length
     } else {
-      const { data, error } = await admin
-        .from('reports')
-        .select('id, target_type, target_id, reason, description, status, created_at, resolved_at, reporter_id')
-        .order('created_at', { ascending: false })
-        .limit(EXPORT_LIMIT)
-      if (error) throw error
+      const data = await fetchAll(EXPORT_LIMIT, (from, to) =>
+        admin
+          .from('reports')
+          .select('id, target_type, target_id, reason, description, status, created_at, resolved_at, reporter_id')
+          .order('created_at', { ascending: false })
+          .order('id')
+          .range(from, to)
+      )
       headers = ['Reported', 'Reason', 'Details', 'Status', 'Filed by', 'Filed on', 'Closed on']
-      rows = (data ?? []).map((r) => [
+      rows = data.map((r) => [
         r.target_type === 'listing' ? 'Listing' : 'Person',
         r.reason,
         r.description,
@@ -286,7 +295,13 @@ export const decideAppeal = defineAction(
 
     const repo = new ModerationRepository(db)
     if (decision === 'granted') {
-      await applySuspension(appeal.user_id, false)
+      try {
+        await applySuspension(appeal.user_id, false)
+      } catch (restoreError) {
+        // Put the appeal back in the queue: otherwise it reads "granted" while the person stays locked out.
+        await admin.from('appeals').update({ status: 'open', decision_note: null, decided_by: null, decided_at: null }).eq('id', id)
+        throw restoreError
+      }
       await repo.recordAdminAction(user.id, 'restore_user', 'user', appeal.user_id, 'Appeal granted')
     }
     await repo.recordAdminAction(user.id, decision === 'granted' ? 'appeal_granted' : 'appeal_declined', 'appeal', id, note)

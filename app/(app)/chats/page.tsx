@@ -4,7 +4,7 @@ import { ChatView } from '@/features/chats/components/ChatView';
 import { featureOn } from '@/lib/features';
 
 export const metadata = {
-  title: 'Messages · Relok',
+  title: 'Messages',
   description: 'Your conversations with owners and potential flatmates.',
 };
 

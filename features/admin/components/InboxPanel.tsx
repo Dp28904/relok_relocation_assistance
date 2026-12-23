@@ -5,6 +5,7 @@ import { Inbox, MessageSquareText } from 'lucide-react';
 import { decideAppeal, listAppeals, listFeedback, setFeedbackStatus } from '@/actions/staff.actions';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { FormAlert } from '@/components/ui/Input';
 import { EmptyState } from '@/components/common/EmptyState';
 import { relativeDay } from '@/lib/format';
 import type { AdminAppeal, AdminFeedback } from '@/lib/types/admin';
@@ -51,9 +52,10 @@ function Appeals({ run }: { run: Runner }) {
         Suspended people cannot sign in, so they ask for a review from the sign-in page. Granting restores the account at once; either way they get an email.
       </p>
 
+      {list.error && <FormAlert>{list.error}</FormAlert>}
       {list.isLoading ? (
         <LoadingBlock rows={2} />
-      ) : list.items.length === 0 ? (
+      ) : list.items.length === 0 && list.error ? null : list.items.length === 0 ? (
         <EmptyState icon={Inbox} title="No appeals here" description={view === 'open' ? 'Nobody is waiting for a review.' : 'No appeals have been decided yet.'} />
       ) : (
         <ul className="space-y-3">
@@ -129,9 +131,10 @@ function Feedback({ run }: { run: Runner }) {
         onChange={setView}
         items={[{ id: 'new', label: 'New' }, { id: 'seen', label: 'Seen' }, { id: 'done', label: 'Done' }, { id: 'all', label: 'All' }]}
       />
+      {list.error && <FormAlert>{list.error}</FormAlert>}
       {list.isLoading ? (
         <LoadingBlock rows={2} />
-      ) : list.items.length === 0 ? (
+      ) : list.items.length === 0 && list.error ? null : list.items.length === 0 ? (
         <EmptyState icon={MessageSquareText} title="No feedback here" description="Nothing in this list." />
       ) : (
         <ul className="space-y-3">

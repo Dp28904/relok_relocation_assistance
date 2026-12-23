@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/Button';
 import { FormAlert, inputClasses } from '@/components/ui/Input';
 import { cleanUtr, formatRupees, isValidUtr, upiLink, type BillingConfig, type PlacePayment } from '@/lib/billing';
 
+const NETWORK_ERROR = 'Could not reach the server. Check your connection and try again.';
+
 /** A small "Copy" button that says "Copied" for a moment. */
 function CopyButton({ text, label }: { text: string; label: string }) {
   const [done, setDone] = useState(false);
@@ -44,11 +46,14 @@ export function PaymentPanel({
   billing,
   payment: initial,
   onChanged,
+  onPaid,
 }: {
   propertyId: string;
   billing: BillingConfig;
   payment: PlacePayment | null;
   onChanged?: () => void;
+  /** Paid online and live. The parent shows the message: its reload can replace this panel. */
+  onPaid?: () => void;
 }) {
   const [payment, setPayment] = useState<PlacePayment | null>(initial);
   const [utr, setUtr] = useState('');
@@ -83,6 +88,7 @@ export function PaymentPanel({
     const res = await payOnline('listing_30d', propertyId);
     if (res.status === 'paid') {
       setOnline('paid');
+      onPaid?.();
       onChanged?.();
     } else if (res.status === 'pending') {
       setOnline('pending');
@@ -130,7 +136,7 @@ export function PaymentPanel({
   const start = async () => {
     setBusy(true);
     setError('');
-    const res = await startListingPayment({ propertyId });
+    const res = await startListingPayment({ propertyId }).catch(() => ({ success: false as const, error: NETWORK_ERROR }));
     setBusy(false);
     if (!res.success) return setError(res.error);
     setPayment({ id: res.data.id, reference: res.data.reference, status: res.data.status, amount_paise: res.data.amount_paise, utr: res.data.utr, note: null });
@@ -141,7 +147,7 @@ export function PaymentPanel({
     if (!open) return;
     setBusy(true);
     setError('');
-    const res = await submitListingPayment({ paymentId: open.id, utr });
+    const res = await submitListingPayment({ paymentId: open.id, utr }).catch(() => ({ success: false as const, error: NETWORK_ERROR }));
     setBusy(false);
     if (!res.success) return setError(res.error);
     setPayment({ ...open, status: 'submitted', utr: cleanUtr(utr) });
@@ -151,7 +157,7 @@ export function PaymentPanel({
   const cancel = async () => {
     if (!open) return;
     setBusy(true);
-    const res = await cancelListingPayment({ paymentId: open.id });
+    const res = await cancelListingPayment({ paymentId: open.id }).catch(() => ({ success: false as const, error: NETWORK_ERROR }));
     setBusy(false);
     if (res.success) {
       setPayment(null);

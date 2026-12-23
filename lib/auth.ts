@@ -58,11 +58,13 @@ export async function getAuthUser(db?: Db): Promise<AuthUser | null> {
   // Read them from the database (one small query) so admin-only and
   // suspension checks never silently pass.
   if (user.role === undefined || user.active === undefined || user.moderator === undefined) {
-    const { data: row } = await supabase
+    const { data: row, error: rowError } = await supabase
       .from('users')
       .select('role, is_active, is_moderator')
       .eq('id', user.id)
       .maybeSingle()
+    // Not knowing is not the same as "active": a failed read must not let a suspended account through.
+    if (rowError) throw rowError
     user.role = row?.role ?? 'tenant'
     user.active = row?.is_active ?? true
     user.moderator = row?.is_moderator ?? false

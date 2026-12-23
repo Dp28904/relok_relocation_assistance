@@ -4,7 +4,7 @@ import { LEGAL } from '@/lib/legal';
 import { FeedbackForm } from '@/features/support/FeedbackForm';
 import { FAQ } from '@/features/support/faq';
 
-export const metadata = { title: 'Help · Relok', description: 'Answers for tenants and owners, and how to reach us.' };
+export const metadata = { title: 'Help', description: 'Answers for tenants and owners, and how to reach us.' };
 
 export default async function HelpPage() {
   const signedIn = !!(await getViewerId());

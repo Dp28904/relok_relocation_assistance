@@ -5,9 +5,10 @@ import { Sofa } from 'lucide-react';
 import { removeStayTerms, saveStayTerms } from '@/actions/property.actions';
 import { Button } from '@/components/ui/Button';
 import { FormAlert, Input, selectClasses } from '@/components/ui/Input';
+import { parseAmount } from '../lib/form';
 import { HOUSEKEEPING, STAY_INCLUDES, type Housekeeping, type StayInclude, type StayTerms } from '@/lib/stays';
 
-const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(/[^\d]/g, '')));
+const num = parseAmount;
 
 /**
  * "Offer as a furnished monthly stay" (migration 036). For people relocating for work: one all-inclusive monthly
